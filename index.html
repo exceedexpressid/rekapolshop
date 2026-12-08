@@ -874,7 +874,7 @@ function DashboardApp() {
     label: 'SUKSES'
   }, {
     id: 'proses',
-    label: 'PROSES'
+    label: 'SIAP ANTAR'
   }, {
     id: 'pending',
     label: 'PENDING'
@@ -902,31 +902,31 @@ function DashboardApp() {
     className: "text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1"
   }, "Total Paket"), React.createElement("span", {
     className: "text-lg md:text-2xl font-black text-white"
-  }, globalSummary.totalPkt)), React.createElement("div", {
+  }, isLoadingSync && globalSummary.totalPkt === 0 ? '…' : globalSummary.totalPkt)), React.createElement("div", {
     className: "bg-emerald-900/20 border border-emerald-800/50 rounded-xl p-3 flex flex-col items-center justify-center shadow-sm"
   }, React.createElement("span", {
     className: "text-[10px] text-emerald-500/70 font-bold uppercase tracking-widest mb-1"
   }, "Sukses"), React.createElement("span", {
     className: "text-lg md:text-xl font-black text-emerald-400"
-  }, globalSummary.totalSks)), React.createElement("div", {
+  }, isLoadingSync && globalSummary.totalPkt === 0 ? '…' : globalSummary.totalSks)), React.createElement("div", {
     className: "bg-blue-900/20 border border-blue-800/50 rounded-xl p-3 flex flex-col items-center justify-center shadow-sm"
   }, React.createElement("span", {
     className: "text-[10px] text-blue-500/70 font-bold uppercase tracking-widest mb-1"
   }, "Siap Antar"), React.createElement("span", {
     className: "text-lg md:text-xl font-black text-blue-400"
-  }, globalSummary.totalPrs)), React.createElement("div", {
+  }, isLoadingSync && globalSummary.totalPkt === 0 ? '…' : globalSummary.totalPrs)), React.createElement("div", {
     className: "bg-orange-900/20 border border-orange-800/50 rounded-xl p-3 flex flex-col items-center justify-center shadow-sm"
   }, React.createElement("span", {
     className: "text-[10px] text-orange-500/70 font-bold uppercase tracking-widest mb-1"
   }, "Pending"), React.createElement("span", {
     className: "text-lg md:text-xl font-black text-orange-400"
-  }, globalSummary.totalPnd)), React.createElement("div", {
+  }, isLoadingSync && globalSummary.totalPkt === 0 ? '…' : globalSummary.totalPnd)), React.createElement("div", {
     className: "bg-red-900/20 border border-red-800/50 rounded-xl p-3 flex flex-col items-center justify-center shadow-sm"
   }, React.createElement("span", {
     className: "text-[10px] text-red-500/70 font-bold uppercase tracking-widest mb-1"
   }, "Cancel"), React.createElement("span", {
     className: "text-lg md:text-xl font-black text-red-400"
-  }, globalSummary.totalCnc)));
+  }, isLoadingSync && globalSummary.totalPkt === 0 ? '…' : globalSummary.totalCnc)));
   const renderMetricCards = () => React.createElement("div", {
     className: "grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 animate-fade-in"
   }, React.createElement("div", {
@@ -996,7 +996,12 @@ function DashboardApp() {
     className: `w-full flex items-center px-4 py-3 rounded-lg text-sm font-bold transition-all ${activeTab === 'lokasi' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:bg-app-border hover:text-slate-200 border border-transparent'}`
   }, React.createElement("i", {
     className: "fas fa-map-marker-alt w-6 text-center mr-2"
-  }), " Cek Lokasi"), React.createElement("button", { onClick: function(){ setGaleriOlshop(null); setActiveTab('galeri'); }, className: "w-full flex items-center px-4 py-3 rounded-lg text-sm font-bold transition-all " + (activeTab === 'galeri' ? 'gal-btn-active' : 'gal-btn-idle') }, React.createElement("i", { className: "fas fa-images w-6 text-center mr-2" }), " Galeri"))));
+  }), " Cek Lokasi"), React.createElement("button", { onClick: function(){ setGaleriOlshop(null); setActiveTab('galeri'); }, className: "w-full flex items-center px-4 py-3 rounded-lg text-sm font-bold transition-all " + (activeTab === 'galeri' ? 'gal-btn-active' : 'gal-btn-idle') }, React.createElement("i", { className: "fas fa-images w-6 text-center mr-2" }), " Galeri"), React.createElement("button", {
+    onClick: () => setActiveTab('sop'),
+    className: `w-full flex items-center px-4 py-3 rounded-lg text-sm font-bold transition-all ${activeTab === 'sop' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : 'text-slate-400 hover:bg-app-border hover:text-slate-200 border border-transparent'}`
+  }, React.createElement("i", {
+    className: "fas fa-clipboard-check w-6 text-center mr-2"
+  }), " Cek SOP"))));
   const renderMenuGrid = () => React.createElement("div", {
     className: "animate-fade-in mb-2"
   }, React.createElement("p", {
@@ -1057,7 +1062,16 @@ function DashboardApp() {
     className: "fas fa-map-marker-alt text-base"
   })), React.createElement("span", {
     className: `text-[8px] text-center font-black uppercase ${activeTab === 'lokasi' ? 'text-white' : 'text-slate-300'}`
-  }, "Lokasi")), React.createElement("button", { onClick: function(){ setGaleriOlshop(null); setActiveTab('galeri'); }, className: "flex flex-col items-center justify-center p-3 rounded-xl border transition-all " + (activeTab === 'galeri' ? 'gal-bg gal-border gal-shadow' : 'bg-app-card border-app-border hover:bg-app-header') }, React.createElement("div", { className: "w-8 h-8 rounded-xl flex items-center justify-center mb-1.5 shadow-inner " + (activeTab === 'galeri' ? 'gal-bg border gal-border' : 'bg-[#151928] gal-accent border border-app-border') }, React.createElement("i", { className: "fas fa-images text-base" })), React.createElement("span", { className: "text-[8px] text-center font-black uppercase " + (activeTab === 'galeri' ? 'text-white' : 'text-slate-300') }, "Galeri"))));
+  }, "Lokasi")), React.createElement("button", { onClick: function(){ setGaleriOlshop(null); setActiveTab('galeri'); }, className: "flex flex-col items-center justify-center p-3 rounded-xl border transition-all " + (activeTab === 'galeri' ? 'gal-bg gal-border gal-shadow' : 'bg-app-card border-app-border hover:bg-app-header') }, React.createElement("div", { className: "w-8 h-8 rounded-xl flex items-center justify-center mb-1.5 shadow-inner " + (activeTab === 'galeri' ? 'gal-bg border gal-border' : 'bg-[#151928] gal-accent border border-app-border') }, React.createElement("i", { className: "fas fa-images text-base" })), React.createElement("span", { className: "text-[8px] text-center font-black uppercase " + (activeTab === 'galeri' ? 'text-white' : 'text-slate-300') }, "Galeri")), React.createElement("button", {
+    onClick: () => setActiveTab('sop'),
+    className: `flex flex-col items-center justify-center p-3 rounded-xl border transition-all ${activeTab === 'sop' ? 'bg-emerald-500/10 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'bg-app-card border-app-border hover:bg-app-border'}`
+  }, React.createElement("div", {
+    className: `w-8 h-8 rounded-xl flex items-center justify-center mb-1.5 shadow-inner ${activeTab === 'sop' ? 'bg-emerald-500 text-white' : 'bg-[#151928] text-emerald-400 border border-app-border'}`
+  }, React.createElement("i", {
+    className: "fas fa-clipboard-check text-base"
+  })), React.createElement("span", {
+    className: `text-[8px] text-center font-black uppercase ${activeTab === 'sop' ? 'text-white' : 'text-slate-300'}`
+  }, "Cek SOP"))));
   const normalizePhone = phoneStr => {
     if (!phoneStr) return '';
     let result = String(phoneStr).trim();
@@ -1263,6 +1277,110 @@ function DashboardApp() {
       }
     };
   }, [activeTab]);
+  const renderSopCek = () => {
+    const pkgs = filteredPkgs || [];
+    const normStat = p => String(p.status || '').toLowerCase().trim().replace(' ', '_');
+    const ymdOf = p => {
+      const raw = String(p.dateString || p.tanggal || '');
+      if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+      const d = new Date(raw);
+      if (!isNaN(d.getTime())) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      return '';
+    };
+    const nowD = new Date();
+    const todayYmd = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-' + String(nowD.getDate()).padStart(2, '0');
+    const exceptions = [];
+    const perOlshop = {};
+    const perKurir = {};
+    let cSiap = 0, cSukses = 0, cPend = 0, cCancel = 0;
+    pkgs.forEach(p => {
+      if (!p) return;
+      const st = normStat(p);
+      const shop = String(p.olshopName || '-');
+      const kur = String(p.kurirNama || p.kurirId || '-');
+      if (!perOlshop[shop]) perOlshop[shop] = { total: 0, siap: 0, sukses: 0, pending: 0, cancel: 0, exc: 0, hak: 0, potong: 0 };
+      if (!perKurir[kur]) perKurir[kur] = { total: 0, sukses: 0, pending: 0, cod: 0, ongkir: 0 };
+      perOlshop[shop].total++; perKurir[kur].total++;
+      const isCod = (Number(p.hargaPaket) || 0) > 0 && String(p.metodeBayar || '').trim().toUpperCase() !== 'TF OLSHOP';
+      if (st === 'sukses') {
+        cSukses++; perOlshop[shop].sukses++; perKurir[kur].sukses++;
+        const fin = getFinancials(p);
+        perKurir[kur].ongkir += fin.oTotal;
+        if (isCod) { perKurir[kur].cod += Number(p.hargaPaket) || 0; perOlshop[shop].hak += Number(p.hargaPaket) || 0; }
+        else perOlshop[shop].potong += fin.oTotal;
+        if (isCod && !getFotoUrl(p)) { exceptions.push({ p, label: 'Sukses COD tanpa foto bukti', color: 'text-red-400' }); perOlshop[shop].exc++; }
+      } else if (st === 'pending') {
+        cPend++; perOlshop[shop].pending++; perKurir[kur].pending++;
+        if (!String(p.keterangan || p.keteranganStatus || '').trim()) { exceptions.push({ p, label: 'Pending tanpa alasan tercatat', color: 'text-amber-400' }); perOlshop[shop].exc++; }
+      } else if (st === 'cancel' || st === 'batal') { cCancel++; perOlshop[shop].cancel++; }
+      else {
+        cSiap++; perOlshop[shop].siap++;
+        const y = ymdOf(p);
+        if (y && y < todayYmd) { exceptions.push({ p, label: 'Siap antar basi — belum terantar sejak ' + y, color: 'text-amber-400' }); perOlshop[shop].exc++; }
+      }
+      if (st !== 'cancel' && st !== 'batal' && !getFotoUrl(p)) { exceptions.push({ p, label: 'Tanpa foto paket', color: 'text-slate-400' }); perOlshop[shop].exc++; }
+    });
+    Object.keys(perOlshop).forEach(shop => {
+      const o = perOlshop[shop];
+      o.net = o.hak - o.potong;
+      if (o.sukses > 0 && o.net < 0) exceptions.push({ p: null, shop, label: 'Total bersih pencairan negatif: ' + formatCurrency(o.net), color: 'text-red-400' });
+    });
+    const cardCls = "bg-app-card border border-app-border rounded-xl p-4 shadow-sm";
+    const statBox = (label, val, color) => React.createElement("div", { className: "bg-app-header/60 border border-app-border rounded-xl p-3 flex flex-col items-center justify-center" },
+      React.createElement("span", { className: "text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1" }, label),
+      React.createElement("span", { className: "text-lg md:text-xl font-black " + color }, val));
+    return React.createElement("div", { className: "space-y-4 animate-fade-in" },
+      React.createElement("div", { className: cardCls },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-1" }, "✅ Cek SOP & Pengecualian"),
+        React.createElement("p", { className: "text-[11px] text-slate-400 mb-3" }, "Mengikuti filter tanggal/status di atas. Alur: Input → Jemput 09.00–11.30 → Sortir 11.30–13.00 → Antar 13.00–selesai → Setoran TF sebelum 20.00. Hanya daftar pengecualian yang perlu dicek manual."),
+        React.createElement("div", { className: "grid grid-cols-3 lg:grid-cols-6 gap-2" },
+          statBox("Terinput", pkgs.length, "text-white"),
+          statBox("Siap Antar", cSiap, "text-blue-400"),
+          statBox("Sukses", cSukses, "text-emerald-400"),
+          statBox("Pending", cPend, "text-orange-400"),
+          statBox("Cancel", cCancel, "text-red-400"),
+          statBox("Pengecualian", exceptions.length, "text-red-400"))),
+      React.createElement("div", { className: cardCls },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-2" }, "⚠️ Daftar Pengecualian (" + exceptions.length + ")"),
+        exceptions.length === 0
+          ? React.createElement("p", { className: "text-xs font-bold text-emerald-400" }, "✓ Tidak ada pengecualian pada filter ini. Semua paket tercatat rapi.")
+          : React.createElement("div", { className: "space-y-2" },
+              exceptions.slice(0, 100).map((x, i) => React.createElement("div", { key: i, className: "flex items-center gap-3 bg-app-header/60 border border-app-border rounded-lg px-3 py-2" },
+                React.createElement("div", { className: "flex-1 min-w-0" },
+                  React.createElement("div", { className: "text-xs font-extrabold text-white truncate" }, x.p ? (String(x.p.packageId || '-') + " — " + String(x.p.customerName || '-')) : ("Olshop: " + x.shop)),
+                  React.createElement("div", { className: "text-[11px] font-bold " + x.color }, x.label),
+                  x.p ? React.createElement("div", { className: "text-[10px] text-slate-400 truncate" }, String(x.p.olshopName || '-') + " • Kurir: " + String(x.p.kurirNama || x.p.kurirId || '-') + " • " + String(x.p.areaAntar || '')) : null),
+                x.p && getFotoUrl(x.p) ? React.createElement("button", { onClick: () => setSelectedImage(getFotoUrl(x.p)), className: "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold bg-sky-500/10 text-sky-400 border border-sky-500/30 shrink-0" }, "Foto") : null)),
+              exceptions.length > 100 ? React.createElement("p", { className: "text-[11px] text-slate-400" }, "Menampilkan 100 pengecualian pertama dari " + exceptions.length + ". Persempit filter tanggal untuk melihat sisanya.") : null)),
+      React.createElement("div", { className: cardCls },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-2" }, "🏪 Cek per Olshop"),
+        React.createElement("div", { className: "overflow-x-auto" },
+          React.createElement("table", { className: "w-full text-left text-xs" },
+            React.createElement("thead", null, React.createElement("tr", { className: "text-slate-400 border-b border-app-border" },
+              ["Olshop", "Total", "Siap", "Sukses", "Pending", "Cancel", "Pengecualian", "Bersih Pencairan"].map(h => React.createElement("th", { key: h, className: "py-2 pr-3 font-bold" }, h)))),
+            React.createElement("tbody", null, Object.keys(perOlshop).sort().map(shop => { const o = perOlshop[shop]; return React.createElement("tr", { key: shop, className: "border-b border-app-border/50 text-slate-200" },
+              React.createElement("td", { className: "py-2 pr-3 font-bold text-white" }, shop),
+              React.createElement("td", { className: "py-2 pr-3" }, o.total),
+              React.createElement("td", { className: "py-2 pr-3 text-blue-400" }, o.siap),
+              React.createElement("td", { className: "py-2 pr-3 text-emerald-400" }, o.sukses),
+              React.createElement("td", { className: "py-2 pr-3 text-orange-400" }, o.pending),
+              React.createElement("td", { className: "py-2 pr-3 text-red-400" }, o.cancel),
+              React.createElement("td", { className: "py-2 pr-3 font-bold " + (o.exc > 0 ? "text-red-400" : "text-slate-400") }, o.exc),
+              React.createElement("td", { className: "py-2 pr-3 font-bold " + (o.net < 0 ? "text-red-400" : "text-emerald-400") }, formatCurrency(o.net))); }))))),
+      React.createElement("div", { className: cardCls },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-2" }, "🚚 Cek Setoran per Kurir"),
+        React.createElement("div", { className: "overflow-x-auto" },
+          React.createElement("table", { className: "w-full text-left text-xs" },
+            React.createElement("thead", null, React.createElement("tr", { className: "text-slate-400 border-b border-app-border" },
+              ["Kurir", "Total", "Sukses", "Pending", "COD Terkumpul", "Ongkir Sukses"].map(h => React.createElement("th", { key: h, className: "py-2 pr-3 font-bold" }, h)))),
+            React.createElement("tbody", null, Object.keys(perKurir).sort().map(kur => { const k = perKurir[kur]; return React.createElement("tr", { key: kur, className: "border-b border-app-border/50 text-slate-200" },
+              React.createElement("td", { className: "py-2 pr-3 font-bold text-white" }, kur),
+              React.createElement("td", { className: "py-2 pr-3" }, k.total),
+              React.createElement("td", { className: "py-2 pr-3 text-emerald-400" }, k.sukses),
+              React.createElement("td", { className: "py-2 pr-3 text-orange-400" }, k.pending),
+              React.createElement("td", { className: "py-2 pr-3 font-bold text-emerald-400" }, formatCurrency(k.cod)),
+              React.createElement("td", { className: "py-2 pr-3" }, formatCurrency(k.ongkir))); }))))));
+  };
   const renderGaleri = () => {
     const h = React.createElement;
     const byOlshop = {};
@@ -2312,6 +2430,8 @@ function DashboardApp() {
           title: "Klik untuk perbesar"
         }, React.createElement("img", {
           src: getFotoUrl(pkg),
+          loading: "lazy",
+          onError: e => { e.currentTarget.style.opacity = '0.25'; },
           className: "w-full h-full object-cover",
           alt: "Bukti"
         })) : React.createElement("div", {
@@ -2715,6 +2835,8 @@ function DashboardApp() {
           title: "Klik untuk perbesar"
         }, React.createElement("img", {
           src: getFotoUrl(pkg),
+          loading: "lazy",
+          onError: e => { e.currentTarget.style.opacity = '0.25'; },
           className: "w-full h-full object-cover",
           alt: "Bukti"
         })) : React.createElement("div", {
@@ -3534,7 +3656,7 @@ function DashboardApp() {
       className: "text-sm text-slate-800"
     }, "Exceed Express Logistics"), React.createElement("p", {
       className: "font-medium mt-0.5 text-slate-500"
-    }, "Alamat Kantor : Jalan Garuda, BTN Bawah Jayapura, Papua.  No. HP 08215006669"))))), activeTab === 'galeri' && renderGaleri());
+    }, "Alamat Kantor : Jalan Garuda, BTN Bawah Jayapura, Papua.  No. HP 08215006669"))))), activeTab === 'sop' && renderSopCek(), activeTab === 'galeri' && renderGaleri());
   };
   return React.createElement("div", {
     className: "h-screen bg-app-dark font-sans w-full mx-auto relative flex flex-col overflow-hidden"
