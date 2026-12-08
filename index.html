@@ -323,6 +323,9 @@ function DashboardApp() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [galeriOlshop, setGaleriOlshop] = useState(null);
   const [galeriCari, setGaleriCari] = useState('');
+  const [sopBump, setSopBump] = useState(0);
+  const loadSopFisik = () => { try { return JSON.parse(localStorage.getItem('exceed_sop_fisik_v1') || '{}') || {}; } catch (e) { return {}; } };
+  const saveSopFisik = m => { try { localStorage.setItem('exceed_sop_fisik_v1', JSON.stringify(m)); } catch (e) {} setSopBump(b => b + 1); };
   const skemaPct = {
     kurir: 80,
     kas: 5,
@@ -1326,6 +1329,37 @@ function DashboardApp() {
       if (o.sukses > 0 && o.net < 0) { exceptions.push({ p: null, shop, label: 'Total bersih pencairan negatif: ' + formatCurrency(o.net), color: 'text-red-400' }); o.exc++; }
     });
     const cardCls = "bg-app-card border border-app-border rounded-xl p-4 shadow-sm";
+    // Validasi anti-selisih (ala dummy: gerbang input + hitungan fisik)
+    const resiCount = {};
+    pkgs.forEach(p => { if (p && p.packageId) resiCount[String(p.packageId)] = (resiCount[String(p.packageId)] || 0) + 1; });
+    const anomalies = [];
+    pkgs.forEach(p => {
+      if (!p) return;
+      const st = normStat(p);
+      const metode = String(p.metodeBayar || '').trim().toUpperCase();
+      const fin = getFinancials(p);
+      if (p.packageId && resiCount[String(p.packageId)] > 1) anomalies.push({ p, label: 'Resi duplikat (' + resiCount[String(p.packageId)] + 'x tercatat) — hitungan barang pasti selisih' });
+      if (st === 'sukses') {
+        const expect = fin.hBarang + fin.oTotal;
+        if (fin.tagihan > 0 && Math.abs(fin.tagihan - expect) > 0) anomalies.push({ p, label: 'Tagihan tidak konsisten: tercatat ' + formatCurrency(fin.tagihan) + ', seharusnya ' + formatCurrency(expect) });
+        if (fin.oDasar <= 0) anomalies.push({ p, label: 'Sukses dengan ongkir dasar Rp0' });
+        if (!String(p.kurirNama || p.kurirId || '').trim()) anomalies.push({ p, label: 'Sukses tanpa kurir tercatat' });
+        if ((metode === 'CASH' || metode === 'COD') && fin.hBarang <= 0) anomalies.push({ p, label: 'Sukses COD/CASH dengan harga barang Rp0' });
+      }
+      if (!String(p.olshopName || '').trim()) anomalies.push({ p, label: 'Paket tanpa nama olshop' });
+      if (!['sukses', 'pending', 'cancel', 'batal', 'siap_antar', 'proses', ''].includes(st)) anomalies.push({ p, label: 'Status tidak dikenal: ' + String(p.status || '-') });
+      if (!String(p.dateString || p.tanggal || '').trim()) anomalies.push({ p, label: 'Tanggal paket kosong' });
+    });
+    const fisikMap = loadSopFisik();
+    const shopRows = Object.keys(perOlshop).sort().map(shop => {
+      const sys = perOlshop[shop].total;
+      const rec = fisikMap[shop] || {};
+      const fisik = rec.fisik === undefined || rec.fisik === '' ? '' : Number(rec.fisik);
+      const cocok = fisik !== '' && fisik === sys;
+      return { shop, sys, fisik, cocok, done: !!rec.done, foto: rec.foto || '' };
+    });
+    const belumCocok = shopRows.filter(r => !r.done).length;
+    const setoranSiap = exceptions.length === 0 && anomalies.length === 0 && belumCocok === 0;
     const statBox = (label, val, color) => React.createElement("div", { className: "bg-app-header/60 border border-app-border rounded-xl p-3 flex flex-col items-center justify-center" },
       React.createElement("span", { className: "text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1" }, label),
       React.createElement("span", { className: "text-lg md:text-xl font-black " + color }, val));
@@ -1340,6 +1374,35 @@ function DashboardApp() {
           statBox("Pending", cPend, "text-orange-400"),
           statBox("Cancel", cCancel, "text-red-400"),
           statBox("Pengecualian", exceptions.length, "text-red-400"))),
+      React.createElement("div", { className: cardCls },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-1" }, "🤝 Serah Terima & Cek Fisik per Olshop"),
+        React.createElement("p", { className: "text-[11px] text-slate-400 mb-3" }, "Admin menghitung fisik per tumpukan olshop. Isi jumlah fisik: cocok berarti hitungan sistem = fisik. Selisih harus diselesaikan sebelum kurir berangkat antar. Konfirmasi hanya bisa ditekan bila cocok."),
+        React.createElement("div", { className: "space-y-2" }, shopRows.map(r => React.createElement("div", { key: r.shop, className: "flex flex-wrap items-center gap-2 bg-app-header/60 border rounded-lg px-3 py-2 " + (r.done ? "border-emerald-500/40" : r.fisik !== '' && !r.cocok ? "border-red-500/50" : "border-app-border") },
+          React.createElement("div", { className: "flex-1 min-w-[140px]" },
+            React.createElement("div", { className: "text-xs font-extrabold text-white truncate" }, r.shop),
+            React.createElement("div", { className: "text-[11px] " + (r.done ? "text-emerald-400" : r.fisik !== '' && !r.cocok ? "text-red-400 font-bold" : "text-slate-400") }, r.done ? "✓ Serah terima terkonfirmasi" : r.fisik === '' ? "Belum dihitung fisiknya" : r.cocok ? "Cocok — siap konfirmasi" : "SELISIH " + Math.abs(r.sys - r.fisik) + " paket — selesaikan sekarang")),
+          React.createElement("span", { className: "text-[11px] text-slate-400" }, "Sistem: " + r.sys),
+          React.createElement("input", { type: "number", value: r.fisik, placeholder: "Fisik", disabled: r.done, onChange: e => { const m = loadSopFisik(); m[r.shop] = { ...(m[r.shop] || {}), fisik: e.target.value }; saveSopFisik(m); }, className: "w-20 rounded-lg px-2 py-1.5 text-xs font-bold bg-[#0B1222] border border-app-border text-white" }),
+          React.createElement("label", { className: "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold bg-sky-500/10 text-sky-400 border border-sky-500/30 cursor-pointer" }, r.foto ? "✔ Foto Grup" : "📸 Foto Grup",
+            React.createElement("input", { type: "file", accept: "image/*", capture: "environment", className: "hidden", onChange: e => { const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { const m = loadSopFisik(); m[r.shop] = { ...(m[r.shop] || {}), foto: String(rd.result || '') }; saveSopFisik(m); }; rd.readAsDataURL(f); } })),
+          r.foto ? React.createElement("img", { src: r.foto, alt: "Foto grup", className: "w-10 h-10 rounded-md object-cover border border-emerald-500/40 cursor-pointer", onClick: () => setSelectedImage(r.foto) }) : null,
+          React.createElement("button", { disabled: !r.cocok || r.done, onClick: () => { const m = loadSopFisik(); m[r.shop] = { ...(m[r.shop] || {}), done: true, at: new Date().toISOString() }; saveSopFisik(m); }, className: "px-3 py-1.5 rounded-lg text-[10px] font-black " + (r.done ? "bg-emerald-500/20 text-emerald-400" : r.cocok ? "bg-emerald-500 text-white" : "bg-slate-700 text-slate-400 cursor-not-allowed") }, r.done ? "TERKONFIRMASI" : "KONFIRMASI")))),
+        React.createElement("button", { onClick: () => saveSopFisik({}), className: "mt-3 px-3 py-1.5 rounded-lg text-[10px] font-extrabold bg-slate-700/60 text-slate-300 border border-app-border" }, "Reset Cek Fisik (hari baru)")),
+      React.createElement("div", { className: cardCls },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-2" }, "🛡️ Validasi Anti-Selisih (" + anomalies.length + ")"),
+        anomalies.length === 0
+          ? React.createElement("p", { className: "text-xs font-bold text-emerald-400" }, "✓ Semua paket lolos validasi: tidak ada duplikat, tagihan konsisten, data lengkap.")
+          : React.createElement("div", { className: "space-y-2" },
+              anomalies.slice(0, 100).map((x, i) => React.createElement("div", { key: i, className: "flex items-center gap-3 bg-app-header/60 border border-app-border rounded-lg px-3 py-2" },
+                React.createElement("div", { className: "flex-1 min-w-0" },
+                  React.createElement("div", { className: "text-xs font-extrabold text-white truncate" }, String(x.p.packageId || '-') + " — " + String(x.p.customerName || '-')),
+                  React.createElement("div", { className: "text-[11px] font-bold text-amber-400" }, x.label),
+                  React.createElement("div", { className: "text-[10px] text-slate-400 truncate" }, String(x.p.olshopName || '-') + " • Kurir: " + String(x.p.kurirNama || x.p.kurirId || '-') + " • Status: " + String(x.p.status || '-'))),
+                getFotoUrl(x.p) ? React.createElement("button", { onClick: () => setSelectedImage(getFotoUrl(x.p)), className: "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold bg-sky-500/10 text-sky-400 border border-sky-500/30 shrink-0" }, "Foto") : null)),
+              anomalies.length > 100 ? React.createElement("p", { className: "text-[11px] text-slate-400" }, "Menampilkan 100 anomali pertama dari " + anomalies.length + ".") : null)),
+      React.createElement("div", { className: cardCls + (setoranSiap ? " border-emerald-500/50" : " border-red-500/40") },
+        React.createElement("h3", { className: "text-sm font-black text-white mb-1" }, setoranSiap ? "🔓 Kunci Setoran: SIAP" : "🔒 Kunci Setoran: BELUM SIAP"),
+        React.createElement("p", { className: "text-[11px] " + (setoranSiap ? "text-emerald-400" : "text-red-400") }, setoranSiap ? "Semua gerbang bersih: fisik cocok, tidak ada pengecualian, validasi lolos. Setoran boleh diterima." : "Setoran jangan diterima dulu. Sisa masalah: " + belumCocok + " olshop belum cocok fisik, " + exceptions.length + " pengecualian, " + anomalies.length + " anomali validasi.")),
       React.createElement("div", { className: cardCls },
         React.createElement("h3", { className: "text-sm font-black text-white mb-2" }, "⚠️ Daftar Pengecualian (" + exceptions.length + ")"),
         exceptions.length === 0
