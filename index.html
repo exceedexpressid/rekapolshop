@@ -1323,7 +1323,7 @@ function DashboardApp() {
     Object.keys(perOlshop).forEach(shop => {
       const o = perOlshop[shop];
       o.net = o.hak - o.potong;
-      if (o.sukses > 0 && o.net < 0) exceptions.push({ p: null, shop, label: 'Total bersih pencairan negatif: ' + formatCurrency(o.net), color: 'text-red-400' });
+      if (o.sukses > 0 && o.net < 0) { exceptions.push({ p: null, shop, label: 'Total bersih pencairan negatif: ' + formatCurrency(o.net), color: 'text-red-400' }); o.exc++; }
     });
     const cardCls = "bg-app-card border border-app-border rounded-xl p-4 shadow-sm";
     const statBox = (label, val, color) => React.createElement("div", { className: "bg-app-header/60 border border-app-border rounded-xl p-3 flex flex-col items-center justify-center" },
