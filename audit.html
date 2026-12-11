@@ -28,8 +28,15 @@
   .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}.b-metode{background:#2563eb}
   .b-aman{background:var(--green)}.b-revisi{background:#2563eb}.b-lokal{background:#64748b}
   .row{display:flex;gap:12px;margin-top:10px}
-  .foto{width:110px;min-width:110px;height:110px;border-radius:10px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;overflow:hidden}
+  .foto{width:132px;min-width:132px;height:132px;border-radius:10px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;overflow:hidden}
   .foto img{width:100%;height:100%;object-fit:cover}
+  .foto.klik{cursor:pointer}
+  .penampil{position:fixed;inset:0;background:rgba(4,10,24,.96);z-index:50;display:none;flex-direction:column}
+  .penampil.open{display:flex}
+  .penampil .kepala{display:flex;align-items:center;gap:10px;padding:10px 12px}
+  .penampil .kepala .judul{font-size:14px;color:#dbe7fa}
+  .penampil .isi{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 8px 12px}
+  .penampil img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
   table{width:100%;border-collapse:collapse;font-size:13.5px}
   th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
   th{color:var(--mut);font-weight:600}
@@ -40,9 +47,9 @@
   .rev label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
   .rev input[type=number],.rev input[type=text],.rev select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:15px}
   .rev .aksi{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-  .alasan-pilihan{display:grid;gap:8px;margin-top:6px}
-  .alasan-pilihan label{display:flex;align-items:center;gap:10px;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:14.5px;color:var(--ink);margin:0;cursor:pointer}
-  .alasan-pilihan input[type=radio]{width:20px;height:20px;accent-color:var(--green)}
+  .perevisi-pilihan{display:flex;gap:8px;margin-top:6px}
+  .perevisi-pilihan button{flex:1;background:#fff;color:var(--ink);border:1.5px solid var(--line);min-height:48px;font-size:15px}
+  .perevisi-pilihan button.terpilih{background:var(--navy2);color:#fff;border-color:var(--navy2);box-shadow:inset 0 -3px 0 var(--or)}
   .galat{color:var(--red);font-size:13.5px;margin-top:8px;min-height:18px}
   .note{font-size:12.5px;color:#a9bcd8;padding:0 16px 16px;max-width:900px;margin:0 auto}
   .empty{background:#0e2450;border:1px solid #2b4470;border-radius:14px;padding:18px;font-size:15px}
@@ -69,20 +76,27 @@
 <nav class="tabs" id="tabNav"></nav>
 <main id="daftar"><div class="empty">Memuat data…</div></main>
 <p class="note" id="catatanOcr"></p>
+<div class="penampil" id="penampilFoto" role="dialog" aria-label="Penampil foto paket">
+  <div class="kepala"><button class="btn-ghost" onclick="tutupFoto()">‹ Kembali</button><span class="judul" id="penampilJudul"></span></div>
+  <div class="isi" onclick="tutupFoto()"><img id="penampilImg" alt="Foto label paket layar penuh"></div>
+</div>
 
 <script>
 // === KONFIGURASI ===
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzVHojspm17WSZU42RaMtgiNWJikRfGyTlPh1FczlDJS9JL52PxX0d9RpkNJYM4g424/exec";
 const APPSHEET_APP_ID = "APLIKASEXCEED-327461285";
-// Endpoint tulis revisi (Apps Script, action=revisiPaket). Kosong = mode baca-saja:
-// penyelesaian (Revisi/Aman) tersimpan lokal per tanggal dan payload ditampilkan.
+// Endpoint revisi + log audit (Apps Script: POST action=revisiPaket,
+// GET action=getAuditLog). Log audit tersimpan sebagai berkas .jsonl bulanan
+// di folder Drive "Exceed Audit Log" — Spreadsheet tidak memuat log.
+// Kosong = mode lokal: penyelesaian (Revisi/Aman) tersimpan di browser per
+// tanggal dan payload ditampilkan, berlabel jujur.
 // Isi dengan URL /exec yang sama sesudah revisi-audit.gs terpasang dan web app di-deploy ulang.
 const REVISI_ENDPOINT = "";
 
 // === LOGIKA TANDA MULAI (fungsi murni, diuji terpisah) ===
 const METODE_SAH_RP0 = ["GRATIS", "GRATIS ONGKIR"];
 const METODE_TRANSFER = ["TF OLSHOP", "TF KANTOR", "TRANSFER"];
-const ALASAN_AMAN = ["Sudah transfer/lunas", "Harga memang Rp0", "Label tidak memuat harga", "Lainnya"];
+const PEREVISI = ["Nathan", "Boss"];
 function num(v){ const n = parseInt(String(v==null?"":v).replace(/\./g,"").replace(",","."), 10); return isNaN(n)?0:n; }
 function normDate(p){
   const v = String((p && (p.dateString || p.tanggal || p.tanggalMulai)) || "").trim();
@@ -102,7 +116,7 @@ function computeFlags(pkgs){
     const metode = String(p.metodeBayar||"").trim().toUpperCase();
     const harga = num(p.hargaPaket), ongkir = num(p.ongkirDasar)+num(p.tambahanOngkir), total = num(p.totalTagihan);
     if(status === "CANCEL") continue;
-    if(/AUDIT-BENAR/.test(String(p.keterangan||""))) continue; // sudah ditandai benar oleh admin (log di LogRevisiAudit)
+    if(/AUDIT-BENAR/.test(String(p.keterangan||""))) continue; // penanda lama sebelum log pindah ke Drive
     // --- Tahap 0 (tanpa AI): anomali harga dari data yang sudah ada ---
     if(harga===0 && !METODE_SAH_RP0.includes(metode)){
       const transfer = METODE_TRANSFER.includes(metode);
@@ -158,6 +172,10 @@ function fotoUrl(p){
   if(fk.includes("drive") && m) return "https://drive.google.com/thumbnail?id="+m[0]+"&sz=w400";
   return "https://www.appsheet.com/template/gettablefileurl?appName="+APPSHEET_APP_ID+"&tableName=InputPaket&fileName="+encodeURIComponent(fk);
 }
+function fotoBesarUrl(p){
+  const u = fotoUrl(p);
+  return u.replace("sz=w400", "sz=w1200");
+}
 // --- Penyelesaian audit (Revisi/Aman): fungsi murni ---
 // Entri selesai: {resi, olshop, tindakan:"AMAN"|"REVISI", alasan, perevisi, waktu(ISO), terkirim:bool, payload}
 function resiSelesai(doneList){ return new Set((doneList||[]).map(d=>String(d.resi))); }
@@ -171,7 +189,8 @@ function catatSelesai(doneList, entry){
   return out;
 }
 function serverDone(pkgs){
-  // Paket yang sudah ditandai [AUDIT-BENAR] di server (keterangan) = selesai Aman tercatat server.
+  // Penanda lama [AUDIT-BENAR] pada keterangan (sebelum log pindah ke Drive)
+  // tetap dikenali sebagai selesai Aman; penanda baru tidak lagi ditulis.
   const out = [];
   for(const p of (pkgs||[])){
     if(/AUDIT-BENAR/.test(String(p.keterangan||""))){
@@ -210,7 +229,7 @@ function ringkasanPerOlshop(pkgs, flags, doneList){
 
 const rp = n => "Rp"+num(n).toLocaleString("id-ID");
 let masterOlshop = [];
-let state = { tgl:"", pkgs:[], flags:[], selesai:[], tab:"terbuka" };
+let state = { tgl:"", pkgs:[], flags:[], selesai:[], serverSelesai:[], tab:"terbuka" };
 function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":t==="METODE_BEDA"?"b-metode":"b-manual"; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function kunciLokal(tgl){ return "auditSelesai_"+tgl; }
@@ -250,16 +269,18 @@ function gantiTab(t){ state.tab=t; render(); }
 function renderTerbuka(terbuka){
   const el = document.getElementById("daftar");
   if(!terbuka.length){ el.innerHTML = '<div class="empty">Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.</div>'; return; }
-  const namaAwal = esc(namaPerevisi());
+  const perevisiAwal = PEREVISI.includes(namaPerevisi()) ? namaPerevisi() : "";
+  const tombolPerevisi = (i, jenis) => '<label>Perevisi (wajib pilih)</label><div class="perevisi-pilihan" id="pv'+jenis+i+'">'+
+    PEREVISI.map(n=>'<button type="button" data-perevisi="'+n+'" class="'+(n===perevisiAwal?"terpilih":"")+'" onclick="pilihPerevisi('+i+',\''+jenis+'\',\''+n+'\')">'+n+'</button>').join("")+'</div>';
   el.innerHTML = terbuka.map((f,i)=>{
-    const p=f.p, fu=fotoUrl(p);
+    const p=f.p, fu=fotoUrl(p), fub=fotoBesarUrl(p);
     const ocrTotal=ocrField(p,["ocrTotal","ocr_total","ocrTotalTagihan"]);
     const ocrPengirim=ocrField(p,["ocrPengirim","ocr_pengirim","ocrOlshop"]);
     const ocrHp=ocrField(p,["ocrHp","ocr_hp","ocrPhone"]);
     const ocrSel = v => adaOcr(p) ? (v===""?"(kosong)":esc(v)) : "menunggu data OCR";
     return '<section class="card"><h2>'+esc(f.resi)+' <span class="badge '+badgeClass(f.tanda)+'">'+esc(f.tanda)+'</span></h2>'+
       '<div class="sub">'+esc(p.olshopName||"(tanpa olshop)")+' · '+esc(p.status||"")+' · '+esc(p.metodeBayar||"metode kosong")+'</div>'+
-      '<div class="row"><div class="foto">'+(fu?'<img src="'+esc(fu)+'" alt="Foto label '+esc(f.resi)+'" loading="lazy">':"BELUM ADA FOTO")+'</div>'+
+      '<div class="row"><div class="foto'+(fu?" klik":"")+'"'+(fu?' onclick="bukaFoto(\''+esc(fub)+'\',\''+esc(f.resi)+'\')" title="Ketuk untuk memperbesar"':"")+'>'+(fu?'<img src="'+esc(fu)+'" alt="Foto label '+esc(f.resi)+'" loading="lazy">':"BELUM ADA FOTO")+'</div>'+
       '<table><tr><th>Field</th><th>Input aplikasi</th><th>Hasil baca OCR</th></tr>'+
       '<tr><td>Harga barang</td><td>'+rp(p.hargaPaket)+'</td><td>'+ocrSel(ocrField(p,["ocrHarga","ocr_harga"]))+'</td></tr>'+
       '<tr><td>Ongkir</td><td>'+rp(num(p.ongkirDasar)+num(p.tambahanOngkir))+'</td><td>'+ocrSel(ocrField(p,["ocrOngkir","ocr_ongkir"]))+'</td></tr>'+
@@ -275,15 +296,14 @@ function renderTerbuka(terbuka){
         '<label>Ongkir dasar (Rp)</label><input type="number" id="ro'+i+'" value="'+num(p.ongkirDasar)+'">'+
         '<label>Tambahan ongkir (Rp)</label><input type="number" id="rt'+i+'" value="'+num(p.tambahanOngkir)+'">'+
         '<label>Olshop</label><select id="rol'+i+'">'+masterOlshop.map(o=>'<option '+(o===p.olshopName?"selected":"")+'>'+esc(o)+'</option>').join("")+'</select>'+
-        '<label>Nama perevisi</label><input type="text" id="rn'+i+'" placeholder="Nama admin" value="'+namaAwal+'">'+
+        tombolPerevisi(i,"rev")+
+        '<div class="galat" id="rgalat'+i+'"></div>'+
         '<div class="aksi"><button class="btn-or" onclick="kirimRevisi('+i+')">Simpan Revisi</button></div>'+
         '<div id="hasil'+i+'" style="margin-top:10px"></div>'+
       '</div>'+
       '<div class="rev" id="aman'+i+'">'+
-        '<label>Alasan Aman (wajib pilih — data input dinyatakan benar apa adanya)</label>'+
-        '<div class="alasan-pilihan">'+ALASAN_AMAN.map(a=>'<label><input type="radio" name="alasan'+i+'" value="'+esc(a)+'"> '+esc(a)+'</label>').join("")+'</div>'+
-        '<label>Keterangan tambahan (wajib bila memilih Lainnya)</label><input type="text" id="aket'+i+'" placeholder="Keterangan alasan">'+
-        '<label>Nama perevisi</label><input type="text" id="an'+i+'" placeholder="Nama admin" value="'+namaAwal+'">'+
+        '<label>Data input dinyatakan benar apa adanya — jejak tercatat: nama perevisi + waktu di LogRevisiAudit.</label>'+
+        tombolPerevisi(i,"aman")+
         '<div class="galat" id="agalat'+i+'"></div>'+
         '<div class="aksi"><button class="btn-aman" onclick="kirimAman('+i+')">Simpan Aman</button></div>'+
         '<div id="ahasil'+i+'" style="margin-top:10px"></div>'+
@@ -295,6 +315,27 @@ function bukaPanel(i, jenis){
   if(jenis==="rev"){ aman.classList.remove("open"); rev.classList.toggle("open"); }
   else { rev.classList.remove("open"); aman.classList.toggle("open"); }
 }
+function pilihPerevisi(i, jenis, nama){
+  const grup = document.getElementById("pv"+jenis+i);
+  if(!grup) return;
+  grup.querySelectorAll("button").forEach(b=>b.classList.toggle("terpilih", b.dataset.perevisi===nama));
+}
+function bacaPerevisi(i, jenis){
+  const grup = document.getElementById("pv"+jenis+i);
+  const t = grup && grup.querySelector("button.terpilih");
+  return t ? t.dataset.perevisi : "";
+}
+function bukaFoto(url, resi){
+  const penampil = document.getElementById("penampilFoto");
+  document.getElementById("penampilImg").src = url;
+  document.getElementById("penampilJudul").textContent = "Foto paket "+resi;
+  penampil.classList.add("open");
+}
+function tutupFoto(){
+  document.getElementById("penampilFoto").classList.remove("open");
+  document.getElementById("penampilImg").src = "";
+}
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") tutupFoto(); });
 
 function renderSelesai(){
   const el = document.getElementById("daftar");
@@ -309,7 +350,7 @@ function renderSelesai(){
       '<button class="btn-ghost btn-kecil" onclick="urungkan(\''+esc(d.resi)+'\')">Urungkan</button></div>';
     return '<section class="card"><h2>'+esc(d.resi)+' '+badge+lokal+'</h2>'+
       '<div class="sub">'+esc(d.olshop||"(tanpa olshop)")+'</div>'+
-      '<div class="selesai-meta"><b>Alasan:</b> '+esc(d.alasan||"-")+'</div>'+
+      (d.alasan?'<div class="selesai-meta"><b>Keterangan:</b> '+esc(d.alasan)+'</div>':"")+
       '<div class="selesai-meta"><b>Perevisi:</b> '+esc(d.perevisi||"-")+(d.waktu?' · <b>Waktu:</b> '+esc(waktuTampil(d.waktu)):"")+'</div>'+
       payload+aksi+'</section>';
   }).join("");
@@ -333,10 +374,35 @@ async function kirimPayload(payload){
     return j.status==="success" ? {terkirim:true, pesan:"tersimpan di server"} : {terkirim:false, pesan:"gagal: "+(j.message||JSON.stringify(j))};
   }catch(e){ return {terkirim:false, pesan:"gagal mengirim: "+e.message}; }
 }
+function entriLogKeSelesai(entri, pkgs){
+  // Entri log Drive (getAuditLog) -> entri selesai; entri terakhir per resi menang.
+  const perResi = new Map();
+  for(const e of (entri||[])){
+    const p = (pkgs||[]).find(x=>String(x.packageId||x.idPaket||"")===String(e.resi));
+    const alasan = (e.tindakan==="REVISI" && e.lama && e.baru)
+      ? "Revisi nilai: harga "+rp(e.lama.hargaPaket)+"→"+rp(e.baru.hargaPaket)+", ongkir "+rp(num(e.lama.ongkirDasar)+num(e.lama.tambahanOngkir))+"→"+rp(num(e.baru.ongkirDasar)+num(e.baru.tambahanOngkir))+
+        (e.baru.olshopName && e.lama.olshopName!==e.baru.olshopName ? ", olshop "+e.lama.olshopName+"→"+e.baru.olshopName : "")
+      : "";
+    perResi.set(String(e.resi), { resi:String(e.resi),
+      olshop: String((e.baru&&e.baru.olshopName)||(p&&p.olshopName)||""),
+      tindakan: e.tindakan==="AMAN" ? "AMAN" : "REVISI",
+      alasan, perevisi: e.perevisi||"", waktu: e.waktu||"", terkirim:true, payload:null });
+  }
+  return [...perResi.values()];
+}
+async function muatLogServer(tgl, pkgs){
+  if(!REVISI_ENDPOINT) return { daftar:[], pesan:"" };
+  try{
+    const r = await fetch(REVISI_ENDPOINT+"?action=getAuditLog&tanggal="+encodeURIComponent(tgl)+"&t="+Date.now());
+    const j = await r.json();
+    if(j.status!=="success") return { daftar:[], pesan:"log audit gagal dibaca: "+(j.message||j.status) };
+    return { daftar: entriLogKeSelesai(j.entri, pkgs), pesan:"log audit Drive: "+(j.entri||[]).length+" entri" };
+  }catch(e){ return { daftar:[], pesan:"log audit gagal dibaca: "+e.message }; }
+}
 function selesaiDanRender(entry){
   const lokal = catatSelesai(muatSelesaiLokal(state.tgl), entry);
   simpanSelesaiLokal(state.tgl, lokal);
-  state.selesai = gabungSelesai(lokal, serverDone(state.pkgs));
+  state.selesai = gabungSelesai(lokal, state.serverSelesai);
   ingatPerevisi(entry.perevisi);
   document.getElementById("statusMuat").textContent = entry.resi+" "+(entry.tindakan==="AMAN"?"ditandai Aman":"direvisi")+
     (entry.terkirim?" — tersimpan di server.":" — tersimpan lokal, menunggu endpoint revisi.");
@@ -349,7 +415,9 @@ async function kirimRevisi(i){
   const p = f.p;
   const baru = { hargaPaket: num(document.getElementById("rh"+i).value), ongkirDasar: num(document.getElementById("ro"+i).value),
     tambahanOngkir: num(document.getElementById("rt"+i).value), olshopName: document.getElementById("rol"+i).value };
-  const perevisi = document.getElementById("rn"+i).value.trim() || "admin";
+  const perevisi = bacaPerevisi(i, "rev");
+  if(!perevisi){ document.getElementById("rgalat"+i).textContent = "Pilih perevisi dulu (Nathan atau Boss)."; return; }
+  document.getElementById("rgalat"+i).textContent = "";
   const alasan = "Revisi nilai: harga "+rp(p.hargaPaket)+"→"+rp(baru.hargaPaket)+", ongkir "+rp(num(p.ongkirDasar)+num(p.tambahanOngkir))+"→"+rp(baru.ongkirDasar+baru.tambahanOngkir)+
     (baru.olshopName!==p.olshopName?", olshop "+(p.olshopName||"")+"→"+baru.olshopName:"");
   const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: false, ...baru, alasan, perevisi };
@@ -363,13 +431,10 @@ async function kirimAman(i){
   const f = terbuka[i]; if(!f) return;
   const p = f.p;
   const galat = document.getElementById("agalat"+i);
-  const dipilih = document.querySelector('input[name="alasan'+i+'"]:checked');
-  const ket = document.getElementById("aket"+i).value.trim();
-  if(!dipilih){ galat.textContent = "Pilih alasan Aman dulu — tanda uang tidak boleh hilang tanpa jejak."; return; }
-  if(dipilih.value==="Lainnya" && !ket){ galat.textContent = "Alasan Lainnya wajib diisi keterangannya."; return; }
+  const perevisi = bacaPerevisi(i, "aman");
+  if(!perevisi){ galat.textContent = "Pilih perevisi dulu (Nathan atau Boss)."; return; }
   galat.textContent = "";
-  const alasan = dipilih.value + (ket ? " — "+ket : "");
-  const perevisi = document.getElementById("an"+i).value.trim() || "admin";
+  const alasan = "";
   const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: true,
     hargaPaket: num(p.hargaPaket), ongkirDasar: num(p.ongkirDasar), tambahanOngkir: num(p.tambahanOngkir),
     olshopName: p.olshopName||"", alasan, perevisi };
@@ -384,14 +449,14 @@ async function kirimUlang(resi){
   if(!entry || !entry.payload) return;
   const hasil = await kirimPayload(entry.payload);
   if(hasil.terkirim){ entry.terkirim = true; entry.payload = null; simpanSelesaiLokal(state.tgl, lokal);
-    state.selesai = gabungSelesai(lokal, serverDone(state.pkgs)); }
+    state.selesai = gabungSelesai(lokal, state.serverSelesai); }
   document.getElementById("statusMuat").textContent = resi+": "+hasil.pesan;
   render();
 }
 function urungkan(resi){
   const lokal = muatSelesaiLokal(state.tgl).filter(d=>String(d.resi)!==String(resi));
   simpanSelesaiLokal(state.tgl, lokal);
-  state.selesai = gabungSelesai(lokal, serverDone(state.pkgs));
+  state.selesai = gabungSelesai(lokal, state.serverSelesai);
   document.getElementById("statusMuat").textContent = resi+" dikembalikan ke Tanda Terbuka.";
   render();
 }
@@ -406,10 +471,13 @@ async function muat(){
     if(j.status!=="success") throw new Error("status "+j.status);
     masterOlshop = (j.data.olshop||[]).map(o=>o.namaOlshop||o.nama||o.olshopName||o.name||String(o)).filter(Boolean);
     const pkgs = (j.data.packages||[]).filter(p=>normDate(p)===tgl);
-    state = { tgl, pkgs, flags: computeFlags(pkgs),
-      selesai: gabungSelesai(muatSelesaiLokal(tgl), serverDone(pkgs)), tab: state.tab };
+    const log = await muatLogServer(tgl, pkgs);
+    // Selesai server = log Drive (utama) + penanda [AUDIT-BENAR] lama bila ada.
+    const serverSelesai = gabungSelesai(log.daftar, serverDone(pkgs));
+    state = { tgl, pkgs, flags: computeFlags(pkgs), serverSelesai,
+      selesai: gabungSelesai(muatSelesaiLokal(tgl), serverSelesai), tab: state.tab };
     render();
-    st.textContent = "Data per "+new Date().toLocaleTimeString("id-ID")+" — sumber: Apps Script getInitData (sama dengan aplikasi kurir).";
+    st.textContent = "Data per "+new Date().toLocaleTimeString("id-ID")+" — sumber: Apps Script getInitData (sama dengan aplikasi kurir)."+(log.pesan?" "+log.pesan+".":"");
   }catch(e){ st.textContent = "Gagal memuat: "+e.message; }
 }
 function hariIniWIT(){ const d=new Date(Date.now()+9*3600*1000); return d.toISOString().slice(0,10); }
