@@ -1009,7 +1009,12 @@ function DashboardApp() {
     className: "w-full flex items-center px-4 py-3 rounded-lg text-sm font-bold transition-all text-slate-400 hover:bg-app-border hover:text-slate-200 border border-transparent"
   }, React.createElement("i", {
     className: "fas fa-clipboard-list w-6 text-center mr-2"
-  }), " Audit"))));
+  }), " Audit"), React.createElement("a", {
+    href: "ringkasan.html",
+    className: "w-full flex items-center px-4 py-3 rounded-lg text-sm font-bold transition-all text-slate-400 hover:bg-app-border hover:text-slate-200 border border-transparent"
+  }, React.createElement("i", {
+    className: "fas fa-table-list w-6 text-center mr-2"
+  }), " Ringkasan Olshop"))));
   const renderMenuGrid = () => React.createElement("div", {
     className: "animate-fade-in mb-2"
   }, React.createElement("p", {
@@ -1088,7 +1093,16 @@ function DashboardApp() {
     className: "fas fa-clipboard-list text-base"
   })), React.createElement("span", {
     className: "text-[8px] text-center font-black uppercase text-slate-300"
-  }, "Audit"))));
+  }, "Audit")), React.createElement("a", {
+    href: "ringkasan.html",
+    className: "flex flex-col items-center justify-center p-3 rounded-xl border transition-all bg-app-card border-app-border hover:bg-app-border"
+  }, React.createElement("div", {
+    className: "w-8 h-8 rounded-xl flex items-center justify-center mb-1.5 shadow-inner bg-[#151928] text-sky-400 border border-app-border"
+  }, React.createElement("i", {
+    className: "fas fa-table-list text-base"
+  })), React.createElement("span", {
+    className: "text-[8px] text-center font-black uppercase text-slate-300"
+  }, "Ringkasan"))));
   const normalizePhone = phoneStr => {
     if (!phoneStr) return '';
     let result = String(phoneStr).trim();
@@ -3755,7 +3769,12 @@ function DashboardApp() {
     className: "px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap bg-app-card text-amber-400 border border-app-border flex items-center"
   }, React.createElement("i", {
     className: "fas fa-clipboard-list mr-1.5"
-  }), "Audit"), React.createElement("button", {
+  }), "Audit"), React.createElement("a", {
+    href: "ringkasan.html",
+    className: "px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap bg-app-card text-sky-400 border border-app-border flex items-center"
+  }, React.createElement("i", {
+    className: "fas fa-table-list mr-1.5"
+  }), "Ringkasan"), React.createElement("button", {
     onClick: () => setActiveTab('kurir'),
     className: `px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${activeTab === 'kurir' ? 'bg-[#3b82f6] text-white' : 'bg-app-card text-slate-400 border border-app-border'}`
   }, "Kurir"), React.createElement("button", {
