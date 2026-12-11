@@ -30,7 +30,7 @@
   .card h2{font-size:15px;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .card .sub{font-size:12px;color:var(--mut);margin-top:1px}
   .badge{display:inline-block;border-radius:999px;padding:3px 8px;font-size:10.5px;font-weight:700;color:#fff}
-  .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}.b-dobel{background:#be123c}
+  .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}.b-dobel{background:#be123c}.b-resi{background:#7f1d1d}.b-sukses-lbl{background:#0f766e}
   .grup-dobel{margin-top:6px;border:1px solid #fda4af;background:#fff1f2;border-radius:9px;padding:6px 8px;font-size:12px}
   .gagal-aman{margin-top:6px;border:1px solid #fda4af;background:#fff1f2;color:#881337;border-radius:9px;padding:6px 8px;font-size:12px}
   /* --- Ringkasan per Olshop (tab gabungan) --- */
@@ -274,12 +274,75 @@ function deteksiDobel(pkgs){
   }
   return hasil;
 }
+function anggotaTampilUmum(p, idx){
+  const resi = String(p.packageId||p.idPaket||"");
+  return { kunci: resi+"#"+idx, resi, status:String(p.status||"").trim().toUpperCase(),
+    olshop:String(p.olshopName||"(tanpa olshop)"), nama:String(p.customerName||""),
+    jam:jamInput(p), penginput:String(p.diinputOleh||""), total:totalHitung(p) };
+}
+function deteksiResiGanda(pkgs){
+  // Resi/idPaket sama persis tercatat >1 kali pada tanggal yang sama (non-CANCEL):
+  // tanda keras berapa pun HP-nya — HP placeholder tidak boleh meloloskan resi ganda
+  // (temuan EXCD036662: HP ";0" lolos deteksi kunci HP).
+  const hasil = new Map(); // kunci record -> {grup, resi}
+  const perResi = new Map();
+  (pkgs||[]).forEach((p, idx)=>{
+    const resi = String(p.packageId||p.idPaket||"").trim();
+    if(!resi) return;
+    if(String(p.status||"").trim().toUpperCase()==="CANCEL") return;
+    if(!perResi.has(resi)) perResi.set(resi, []);
+    perResi.get(resi).push({ p, idx });
+  });
+  for(const [resi, daftar] of perResi){
+    if(daftar.length<2) continue;
+    const grup = daftar.map(({p, idx})=>anggotaTampilUmum(p, idx));
+    for(const {p, idx} of daftar) hasil.set(resi+"#"+idx, { grup, resi, p });
+  }
+  return hasil;
+}
+function deteksiHpLintasOlshop(pkgs){
+  // HP ternormalisasi sama + nama penerima mirip, tetapi olshop berbeda:
+  // kemungkinan dobel lintas olshop / salah atribusi olshop (temuan
+  // EXCD316185 Arman Store <-> EXCD491766 Mardika shop, keduanya SUKSES).
+  const hasil = new Map(); // resi -> {grup, hp, totalSama}
+  const perHpL = new Map();
+  for(const p of (pkgs||[])){
+    if(String(p.status||"").trim().toUpperCase()==="CANCEL") continue;
+    const hp = normHp(p.customerPhone), nama = normNama(p.customerName);
+    if(hp.length<9 || !nama) continue;
+    const entri = { p, resi:String(p.packageId||p.idPaket||""), hp, nama, total:totalHitung(p), olshop:normOlshop(p.olshopName) };
+    if(!perHpL.has(hp)) perHpL.set(hp, []);
+    perHpL.get(hp).push(entri);
+  }
+  for(const grupHp of perHpL.values()){
+    if(grupHp.length<2) continue;
+    const induk = grupHp.map((_,i)=>i);
+    const cari = i => { while(induk[i]!==i){ induk[i]=induk[induk[i]]; i=induk[i]; } return i; };
+    for(let i=0;i<grupHp.length;i++) for(let j=i+1;j<grupHp.length;j++){
+      if(namaMirip(grupHp[i].nama, grupHp[j].nama)){ induk[cari(i)]=cari(j); }
+    }
+    const kluster = new Map();
+    grupHp.forEach((e,i)=>{ const r=cari(i); if(!kluster.has(r)) kluster.set(r,[]); kluster.get(r).push(e); });
+    for(const anggota of kluster.values()){
+      if(anggota.length<2) continue;
+      const olshopSet = new Set(anggota.map(e=>e.olshop).filter(Boolean));
+      if(olshopSet.size<2) continue;
+      const grup = anggota.map((e)=>({ resi:e.resi, status:String(e.p.status||"").trim().toUpperCase(),
+        olshop:String(e.p.olshopName||"(tanpa olshop)"), nama:String(e.p.customerName||""),
+        jam:jamInput(e.p), penginput:String(e.p.diinputOleh||""), total:e.total }));
+      const totalSama = new Set(anggota.map(e=>e.total)).size===1;
+      for(const e of anggota) hasil.set(e.resi, { grup, hp:e.hp, totalSama });
+    }
+  }
+  return hasil;
+}
 function computeFlags(pkgs, master){
   const flags = [];
   const masterList = (master||[]).map(x=>String(x||"").trim()).filter(Boolean);
   const masterNorm = new Map();
   for(const m of masterList){ const n = normOlshop(m); if(n && !masterNorm.has(n)) masterNorm.set(n, m); }
   // Peta HP -> paket hari ini (non-CANCEL) untuk aturan HP sama olshop beda
+  const lintasOlshop = deteksiHpLintasOlshop(pkgs);
   const perHp = new Map();
   for(const p of pkgs){
     if(String(p.status||"").trim().toUpperCase()==="CANCEL") continue;
@@ -344,7 +407,7 @@ function computeFlags(pkgs, master){
       sebabOlshop.push("olshop \""+namaOlshop+"\" tidak terdaftar di daftar olshop master"+(usulanOlshop?" — kemiripan terdekat: \""+usulanOlshop+"\"":""));
     }
     const hp = normHp(p.customerPhone);
-    if(hp.length>=9 && perHp.has(hp)){
+    if(hp.length>=9 && perHp.has(hp) && !lintasOlshop.has(resi)){
       const grup = perHp.get(hp);
       const olshopGrup = [...new Set(grup.map(x=>normOlshop(x.olshopName)).filter(Boolean))];
       if(olshopGrup.length>=2){
@@ -397,6 +460,47 @@ function computeFlags(pkgs, master){
         "; pasangan: "+pasangan,
       usulan:"bandingkan foto label dan rincian grup di bawah; bila dobel input, batalkan/koreksi paket yang keliru di aplikasi kurir/monitoring (jangan dua-duanya SIAP ANTAR); bila dua pesanan nyata dari penerima yang sama, tandai Aman pada tiap paket grup",
       grupDobel:d.grup, batalDobel:d.batal});
+  }
+  // --- Resi ganda: resi sama tercatat berulang (tanda keras, tanpa syarat HP) ---
+  const resiGanda = deteksiResiGanda(pkgs);
+  (pkgs||[]).forEach((p, idx)=>{
+    const resi = String(p.packageId || p.idPaket || "");
+    const g = resiGanda.get(resi+"#"+idx);
+    if(!g) return;
+    if(/AUDIT-BENAR/.test(String(p.keterangan||""))) return;
+    const statusGrup = g.grup.map(x=>x.status).join(" + ");
+    flags.push({resi, p, tanda:"RESI_GANDA",
+      sebab:"resi "+resi+" tercatat "+g.grup.length+" kali hari ini (status: "+statusGrup+") — satu resi hanya boleh satu catatan aktif",
+      usulan:"bandingkan foto label tiap catatan di bawah; bila dua paket fisik, beri resi baru pada paket kedua di aplikasi kurir/monitoring; bila input ganda, batalkan catatan yang keliru — jangan dua-duanya SIAP ANTAR dan jangan cairkan dua-duanya",
+      grupDobel:g.grup, diriKunci:resi+"#"+idx});
+  });
+  // --- HP sama lintas olshop: HP + nama mirip, olshop berbeda ---
+  for(const p of pkgs){
+    const resi = String(p.packageId || p.idPaket || "");
+    const l = lintasOlshop.get(resi);
+    if(!l) continue;
+    if(/AUDIT-BENAR/.test(String(p.keterangan||""))) continue;
+    const pasangan = l.grup.filter(g=>g.resi!==resi)
+      .map(g=>g.resi+" ("+g.olshop+", "+g.status+", total Rp"+g.total.toLocaleString("id-ID")+")").join(", ");
+    const sebabLintas = "HP "+l.hp+" dan nama mirip dengan paket olshop lain hari ini — pasangan: "+pasangan+
+      (l.totalSama ? "; total sama persis (kemungkinan dobel lintas olshop)" : "; total berbeda (kemungkinan salah atribusi olshop)");
+    const dobelAda = flags.find(f=>f.resi===resi && f.tanda==="KEMUNGKINAN_DOBEL");
+    if(dobelAda){
+      dobelAda.sebab += "; lintas olshop: "+sebabLintas;
+      continue;
+    }
+    flags.push({resi, p, tanda:"HP_LINTAS_OLSHOP",
+      sebab:sebabLintas,
+      usulan:"bandingkan foto label kedua paket; bila salah atribusi, koreksi olshop di aplikasi kurir/monitoring sebelum pencairan; bila penerima sama memang memesan dari dua olshop, tandai Aman pada tiap paket grup",
+      grupDobel:l.grup});
+  }
+  // --- Label pasca-sukses: tanda harga pada SUKSES masuk pemeriksaan setoran ---
+  for(const f of flags){
+    if((f.tanda==="KEMUNGKINAN_SALAH_HARGA" || f.tanda==="CEK_MANUAL") &&
+       String(f.p.status||"").trim().toUpperCase()==="SUKSES"){
+      f.pascaSukses = true;
+      f.usulan = "paket sudah SUKSES — periksa setoran/pencairan olshop terkait sebelum cair; " + f.usulan;
+    }
   }
   return flags;
 }
@@ -565,7 +669,7 @@ let state = { tgl:"", pkgs:[], pkgsAll:[], kurirMap:{}, flags:[], selesai:[], se
 let antreAman = Promise.resolve();
 let amanPending = 0;
 function statusAman(teks){ document.getElementById("statusMuat").textContent = teks; }
-function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":t==="KEMUNGKINAN_DOBEL"?"b-dobel":"b-manual"; }
+function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":t==="RESI_GANDA"?"b-resi":(t==="KEMUNGKINAN_DOBEL"||t==="HP_LINTAS_OLSHOP")?"b-dobel":"b-manual"; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function kunciLokal(tgl){ return "auditSelesai_"+tgl; }
 function muatSelesaiLokal(tgl){
@@ -580,18 +684,20 @@ function render(){
   const terbuka = openFlags(state.flags, state.selesai);
   const hitung = {};
   terbuka.forEach(f=>hitung[f.tanda]=(hitung[f.tanda]||0)+1);
-  const jenisTanda = ["KEMUNGKINAN_SALAH_HARGA","KEMUNGKINAN_SALAH_OLSHOP","KEMUNGKINAN_DOBEL","CEK_MANUAL"];
+  const jenisTanda = ["RESI_GANDA","KEMUNGKINAN_SALAH_HARGA","KEMUNGKINAN_SALAH_OLSHOP","KEMUNGKINAN_DOBEL","HP_LINTAS_OLSHOP","CEK_MANUAL"];
+  const nSuksesPeriksa = terbuka.filter(f=>f.pascaSukses).length;
   const chipSaring = (nilai, label, n) => '<button class="chip chip-tombol'+(state.saring===nilai?" aktif":"")+'" onclick="saringTanda(\''+nilai+'\')">'+esc(label)+': <b>'+n+'</b></button>';
   document.getElementById("ringkas").innerHTML =
     '<span class="chip">Paket '+esc(state.tgl)+': <b>'+state.pkgs.length+'</b></span>' +
     '<span class="chip">Tanda terbuka: <b>'+terbuka.length+'</b></span>' +
     '<span class="chip">Selesai: <b>'+state.selesai.length+'</b></span>' +
     chipSaring("", "Semua jenis", terbuka.length) +
-    jenisTanda.filter(k=>hitung[k]).map(k=>chipSaring(k, k, hitung[k])).join("");
+    jenisTanda.filter(k=>hitung[k]).map(k=>chipSaring(k, k, hitung[k])).join("") +
+    (nSuksesPeriksa ? '<span class="chip">Sudah SUKSES — periksa setoran: <b>'+nSuksesPeriksa+'</b></span>' : "");
   const ocrAda = state.pkgs.some(adaOcr);
   document.getElementById("catatanOcr").textContent = ocrAda
     ? "Kolom OCR terdeteksi pada data: tanda patroli OCR (salah olshop / salah harga / harga tidak terbaca) aktif, di samping tanda Tahap 0 (harga dan olshop)."
-    : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI — kemungkinan salah harga (harga/ongkir Rp0 pada metode CASH — sah bila TF olshop; metode bayar kosong = cek manual; tagihan tidak cocok), kemungkinan salah olshop (olshop kosong/tidak terdaftar, nomor HP sama pada olshop berbeda), dan kemungkinan dobel (HP + nama + total sama pada tanggal yang sama; paket CANCEL tidak ditandai). Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
+    : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI — kemungkinan salah harga (harga/ongkir Rp0 pada metode CASH — sah bila TF olshop; metode bayar kosong = cek manual; tagihan tidak cocok), kemungkinan salah olshop (olshop kosong/tidak terdaftar, nomor HP sama pada olshop berbeda), kemungkinan dobel (HP + nama + total sama pada tanggal yang sama; paket CANCEL tidak ditandai), resi ganda (resi sama tercatat lebih dari satu kali — tanda keras berapa pun HP-nya), dan HP sama lintas olshop (HP + nama mirip tetapi olshop berbeda). Tanda harga pada paket yang sudah SUKSES berlabel "SUDAH SUKSES — periksa setoran" agar masuk pemeriksaan pra-setoran. Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
   document.getElementById("tabNav").innerHTML =
     '<button class="tab'+(state.tab==="terbuka"?" aktif":"")+'" onclick="gantiTab(\'terbuka\')">Tanda Terbuka ('+terbuka.length+')</button>' +
     '<button class="tab'+(state.tab==="selesai"?" aktif":"")+'" onclick="gantiTab(\'selesai\')">Selesai Hari Ini ('+state.selesai.length+')</button>' +
@@ -626,7 +732,7 @@ function renderTerbuka(terbukaSemua){
     const ocrSel = v => adaOcr(p) ? (v===""?"(kosong)":esc(v)) : "menunggu data OCR";
     const hpNorm = normHp(p.customerPhone);
     const hpTampil = hpNorm.length>=9 ? esc(hpNorm) : '<span class="buruk">'+esc(hpNorm||"(kosong)")+'</span>';
-    return '<section class="card"><h2>'+esc(f.resi)+' <span class="badge '+badgeClass(f.tanda)+'">'+esc(f.tanda)+'</span></h2>'+
+    return '<section class="card"><h2>'+esc(f.resi)+' <span class="badge '+badgeClass(f.tanda)+'">'+esc(f.tanda)+'</span>'+(f.pascaSukses?' <span class="badge b-sukses-lbl">SUDAH SUKSES — periksa setoran</span>':"")+'</h2>'+
       '<div class="sub">'+esc(p.olshopName||"(tanpa olshop)")+' · '+esc(p.status||"")+' '+metodePill(p)+'</div>'+
       '<div class="row"><div class="foto'+(fu?" klik":"")+'"'+(fu?' onclick="bukaFoto(\''+esc(fub)+'\',\''+esc(f.resi)+'\')" title="Ketuk untuk memperbesar"':"")+'>'+(fu?'<img src="'+esc(fu)+'" alt="Foto label '+esc(f.resi)+'" loading="lazy" onerror="this.parentNode.textContent=&quot;BELUM ADA FOTO&quot;">':"BELUM ADA FOTO")+'</div>'+
       '<div class="info">'+
@@ -634,8 +740,8 @@ function renderTerbuka(terbukaSemua){
       '<div class="hpbaris">'+esc(p.customerName||"")+' · HP '+hpTampil+'</div>'+
       '<div class="sebab"><b>Sebab:</b> '+esc(f.sebab)+'</div>'+
       '</div></div>'+
-      (f.grupDobel ? '<div class="grup-dobel"><b class="judul">Grup dobel ('+f.grupDobel.length+' paket aktif'+(f.batalDobel&&f.batalDobel.length?" + "+f.batalDobel.length+" batal":"")+'):</b>'+
-        f.grupDobel.map(g=>'<div class="anggota"><span class="'+(g.resi===f.resi?"diri":"")+'">'+esc(g.resi)+(g.resi===f.resi?" (paket ini)":"")+'</span><span class="st">'+esc(g.status)+'</span><span>'+esc(g.olshop)+'</span><span>'+esc(g.nama)+'</span>'+(g.jam?'<span>input '+esc(g.jam)+'</span>':"")+(g.penginput?'<span>'+esc(g.penginput)+'</span>':"")+'</div>').join("")+
+      (f.grupDobel ? '<div class="grup-dobel"><b class="judul">'+(f.tanda==="RESI_GANDA"?"Catatan ber-resi sama":"Grup dobel")+' ('+f.grupDobel.length+(f.tanda==="RESI_GANDA"?" catatan":" paket aktif")+(f.batalDobel&&f.batalDobel.length?" + "+f.batalDobel.length+" batal":"")+'):</b>'+
+        f.grupDobel.map(g=>'<div class="anggota"><span class="'+((f.diriKunci?g.kunci===f.diriKunci:g.resi===f.resi)?"diri":"")+'">'+esc(g.resi)+((f.diriKunci?g.kunci===f.diriKunci:g.resi===f.resi)?" (paket ini)":"")+'</span><span class="st">'+esc(g.status)+'</span><span>'+esc(g.olshop)+'</span><span>'+esc(g.nama)+'</span>'+(g.jam?'<span>input '+esc(g.jam)+'</span>':"")+(g.penginput?'<span>'+esc(g.penginput)+'</span>':"")+'</div>').join("")+
         (f.batalDobel||[]).map(g=>'<div class="anggota batal"><span>'+esc(g.resi)+'</span><span class="st">CANCEL (pembanding)</span><span>'+esc(g.olshop)+'</span><span>'+esc(g.nama)+'</span>'+(g.jam?'<span>input '+esc(g.jam)+'</span>':"")+(g.penginput?'<span>'+esc(g.penginput)+'</span>':"")+'</div>').join("")+
         '</div>' : "")+
       (state.gagalAman[String(f.resi)] ? '<div class="gagal-aman"><b>Gagal tersimpan — coba lagi.</b> '+esc(state.gagalAman[String(f.resi)])+'</div>' : "")+
