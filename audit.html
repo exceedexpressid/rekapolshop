@@ -18,6 +18,10 @@
   .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px}
   .chip{background:#0e2450;border:1px solid #2b4470;border-radius:999px;padding:8px 12px;font-size:13px}
   .chip b{color:#fff}
+  .chips button{min-height:40px}
+  .chip-tombol{cursor:pointer;color:#dbe7fa;font-weight:600}
+  .chip-tombol.aktif{background:var(--or);border-color:var(--or);color:#fff}
+  .usulan-olshop{font-size:13px;color:#7c3aed;margin-top:4px;font-weight:600}
   .tabs{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px;max-width:900px;margin:0 auto}
   .tab{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470;border-radius:10px}
   .tab.aktif{background:var(--or);color:#fff;border-color:var(--or)}
@@ -108,8 +112,56 @@ function normDate(p){
 }
 function ocrField(p, names){ for(const n of names){ if(p[n]!==undefined && p[n]!==null && String(p[n]).trim()!=="") return p[n]; } return ""; }
 function adaOcr(p){ return Object.keys(p||{}).some(k=>/ocr/i.test(k) && String(p[k]).trim()!==""); }
-function computeFlags(pkgs){
+function normOlshop(s){ return String(s==null?"":s).toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "); }
+function normHp(s){
+  let d = String(s==null?"":s).replace(/\D/g,"");
+  if(d.startsWith("62") && d.length>=11) d = "0"+d.slice(2);
+  return d;
+}
+function jarakSunting(a,b){
+  a=String(a); b=String(b);
+  if(a===b) return 0;
+  const m=a.length, n=b.length;
+  if(!m) return n; if(!n) return m;
+  let prev=Array.from({length:n+1},(_,j)=>j), cur=new Array(n+1);
+  for(let i=1;i<=m;i++){
+    cur[0]=i;
+    for(let j=1;j<=n;j++){
+      cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    }
+    [prev,cur]=[cur,prev];
+  }
+  return prev[n];
+}
+function usulanOlshopTerdekat(nama, masterNorm){
+  const target = normOlshop(nama);
+  if(!target) return "";
+  let terbaik="", jarakTerbaik=Infinity;
+  for(const [norm,asli] of masterNorm){
+    if(!norm) continue;
+    let jarak = jarakSunting(target, norm);
+    // kemiripan kata: semua kata target ada di nama master (atau sebaliknya) = sangat mirip
+    const kataT = target.split(" ").filter(w=>w.length>2), kataM = norm.split(" ").filter(w=>w.length>2);
+    if(kataT.length && kataM.length && (kataT.every(w=>kataM.includes(w)) || kataM.every(w=>kataT.includes(w)))) jarak = Math.min(jarak, 1);
+    if(jarak<jarakTerbaik){ jarakTerbaik=jarak; terbaik=asli; }
+  }
+  const ambang = Math.max(2, Math.floor(target.replace(/ /g,"").length/3));
+  return jarakTerbaik<=ambang ? terbaik : "";
+}
+function computeFlags(pkgs, master){
   const flags = [];
+  const masterList = (master||[]).map(x=>String(x||"").trim()).filter(Boolean);
+  const masterNorm = new Map();
+  for(const m of masterList){ const n = normOlshop(m); if(n && !masterNorm.has(n)) masterNorm.set(n, m); }
+  // Peta HP -> paket hari ini (non-CANCEL) untuk aturan HP sama olshop beda
+  const perHp = new Map();
+  for(const p of pkgs){
+    if(String(p.status||"").trim().toUpperCase()==="CANCEL") continue;
+    const hp = normHp(p.customerPhone);
+    if(hp.length<9) continue;
+    if(!perHp.has(hp)) perHp.set(hp, []);
+    perHp.get(hp).push(p);
+  }
   for(const p of pkgs){
     const resi = String(p.packageId || p.idPaket || "");
     const status = String(p.status||"").trim().toUpperCase();
@@ -137,6 +189,26 @@ function computeFlags(pkgs){
         sebab:"tagihan Rp"+total.toLocaleString("id-ID")+" != harga Rp"+harga.toLocaleString("id-ID")+" + ongkir Rp"+ongkir.toLocaleString("id-ID"),
         usulan:"samakan total tagihan dengan harga + ongkir + tambahan"});
     }
+    // --- Tahap 0 olshop (tanpa OCR): kemungkinan salah olshop ---
+    const sebabOlshop = [];
+    let usulanOlshop = "";
+    const namaOlshop = String(p.olshopName||"").trim();
+    if(!namaOlshop){
+      sebabOlshop.push("olshop kosong");
+    } else if(masterNorm.size && !masterNorm.has(normOlshop(namaOlshop))){
+      usulanOlshop = usulanOlshopTerdekat(namaOlshop, masterNorm);
+      sebabOlshop.push("olshop \""+namaOlshop+"\" tidak terdaftar di daftar olshop master"+(usulanOlshop?" — kemiripan terdekat: \""+usulanOlshop+"\"":""));
+    }
+    const hp = normHp(p.customerPhone);
+    if(hp.length>=9 && perHp.has(hp)){
+      const grup = perHp.get(hp);
+      const olshopGrup = [...new Set(grup.map(x=>normOlshop(x.olshopName)).filter(Boolean))];
+      if(olshopGrup.length>=2){
+        const pasangan = grup.filter(x=>String(x.packageId||x.idPaket||"")!==resi)
+          .map(x=>String(x.packageId||x.idPaket||"")+" ("+String(x.olshopName||"(tanpa olshop)")+")");
+        sebabOlshop.push("nomor HP "+hp+" sama dengan paket olshop lain hari ini: "+pasangan.slice(0,3).join(", ")+(pasangan.length>3?" dan "+(pasangan.length-3)+" lainnya":""));
+      }
+    }
     // --- Patroli OCR (aktif otomatis begitu kolom OCR ada) ---
     if(adaOcr(p)){
       const ocrTotal = ocrField(p,["ocrTotal","ocr_total","ocrTotalTagihan"]);
@@ -154,11 +226,16 @@ function computeFlags(pkgs){
         const olshop = String(p.olshopName||"").toLowerCase();
         const kata = ocrPengirim.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2);
         if(kata.length && !kata.some(w=>olshop.includes(w))){
-          flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_OLSHOP",
-            sebab:"pengirim pada label \""+ocrPengirim+"\" tidak cocok dengan olshop pilihan \""+(p.olshopName||"")+"\"",
-            usulan:"revisi olshop mengikuti label, atau tandai Aman bila label memakai nama lain yang sah"});
+          sebabOlshop.push("pengirim pada label \""+ocrPengirim+"\" tidak cocok dengan olshop pilihan \""+(p.olshopName||"")+"\"");
+          if(!usulanOlshop && masterNorm.size) usulanOlshop = usulanOlshopTerdekat(ocrPengirim, masterNorm);
         }
       }
+    }
+    if(sebabOlshop.length){
+      flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_OLSHOP", sebab: sebabOlshop.join("; "),
+        usulan: usulanOlshop ? "revisi olshop menjadi \""+usulanOlshop+"\" bila itu olshop yang benar, atau tandai Aman bila atribusi saat ini sah"
+          : "pilih olshop yang benar dari daftar master pada panel Revisi, atau tandai Aman bila atribusi saat ini sah",
+        usulanOlshop});
     }
   }
   return flags;
@@ -229,7 +306,7 @@ function ringkasanPerOlshop(pkgs, flags, doneList){
 
 const rp = n => "Rp"+num(n).toLocaleString("id-ID");
 let masterOlshop = [];
-let state = { tgl:"", pkgs:[], flags:[], selesai:[], serverSelesai:[], tab:"terbuka" };
+let state = { tgl:"", pkgs:[], flags:[], selesai:[], serverSelesai:[], tab:"terbuka", saring:"", terbukaTampil:[] };
 function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":t==="METODE_BEDA"?"b-metode":"b-manual"; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function kunciLokal(tgl){ return "auditSelesai_"+tgl; }
@@ -247,15 +324,18 @@ function render(){
   const terbuka = openFlags(state.flags, state.selesai);
   const hitung = {};
   terbuka.forEach(f=>hitung[f.tanda]=(hitung[f.tanda]||0)+1);
+  const jenisTanda = ["KEMUNGKINAN_SALAH_HARGA","KEMUNGKINAN_SALAH_OLSHOP","CEK_MANUAL","METODE_BEDA"];
+  const chipSaring = (nilai, label, n) => '<button class="chip chip-tombol'+(state.saring===nilai?" aktif":"")+'" onclick="saringTanda(\''+nilai+'\')">'+esc(label)+': <b>'+n+'</b></button>';
   document.getElementById("ringkas").innerHTML =
     '<span class="chip">Paket '+esc(state.tgl)+': <b>'+state.pkgs.length+'</b></span>' +
     '<span class="chip">Tanda terbuka: <b>'+terbuka.length+'</b></span>' +
     '<span class="chip">Selesai: <b>'+state.selesai.length+'</b></span>' +
-    Object.entries(hitung).map(([k,v])=>'<span class="chip">'+esc(k)+': <b>'+v+'</b></span>').join("");
+    chipSaring("", "Semua jenis", terbuka.length) +
+    jenisTanda.filter(k=>hitung[k]).map(k=>chipSaring(k, k, hitung[k])).join("");
   const ocrAda = state.pkgs.some(adaOcr);
   document.getElementById("catatanOcr").textContent = ocrAda
-    ? "Kolom OCR terdeteksi pada data: tanda patroli OCR (salah olshop / salah harga / harga tidak terbaca) aktif."
-    : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI (harga/ongkir Rp0, tagihan tidak cocok, metode kosong pada SUKSES). Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
+    ? "Kolom OCR terdeteksi pada data: tanda patroli OCR (salah olshop / salah harga / harga tidak terbaca) aktif, di samping tanda Tahap 0 (harga dan olshop)."
+    : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI — kemungkinan salah harga (harga/ongkir Rp0, tagihan tidak cocok) dan kemungkinan salah olshop (olshop kosong/tidak terdaftar, nomor HP sama pada olshop berbeda). Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
   document.getElementById("tabNav").innerHTML =
     '<button class="tab'+(state.tab==="terbuka"?" aktif":"")+'" onclick="gantiTab(\'terbuka\')">Tanda Terbuka ('+terbuka.length+')</button>' +
     '<button class="tab'+(state.tab==="selesai"?" aktif":"")+'" onclick="gantiTab(\'selesai\')">Selesai Hari Ini ('+state.selesai.length+')</button>' +
@@ -265,10 +345,22 @@ function render(){
   else renderTerbuka(terbuka);
 }
 function gantiTab(t){ state.tab=t; render(); }
+function saringTanda(jenis){ state.saring = jenis; state.tab="terbuka"; render(); }
 
-function renderTerbuka(terbuka){
+function opsiOlshop(p, f){
+  const terpilih = (f && f.usulanOlshop) ? f.usulanOlshop : String(p.olshopName||"");
+  let opsi = "";
+  if(!terpilih) opsi += '<option value="" selected>— pilih olshop —</option>';
+  const kini = String(p.olshopName||"").trim();
+  if(kini && !masterOlshop.includes(kini)) opsi += '<option value="'+esc(kini)+'"'+(kini===terpilih?" selected":"")+'>'+esc(kini)+' (input saat ini — tidak terdaftar)</option>';
+  opsi += masterOlshop.map(o=>'<option value="'+esc(o)+'"'+(o===terpilih?" selected":"")+'>'+esc(o)+'</option>').join("");
+  return opsi;
+}
+function renderTerbuka(terbukaSemua){
   const el = document.getElementById("daftar");
-  if(!terbuka.length){ el.innerHTML = '<div class="empty">Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.</div>'; return; }
+  const terbuka = state.saring ? terbukaSemua.filter(f=>f.tanda===state.saring) : terbukaSemua;
+  state.terbukaTampil = terbuka;
+  if(!terbuka.length){ el.innerHTML = '<div class="empty">'+(state.saring?("Tidak ada tanda "+esc(state.saring)+" terbuka pada tanggal ini."):"Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.")+'</div>'; return; }
   const perevisiAwal = PEREVISI.includes(namaPerevisi()) ? namaPerevisi() : "";
   const tombolPerevisi = (i, jenis) => '<label>Perevisi (wajib pilih)</label><div class="perevisi-pilihan" id="pv'+jenis+i+'">'+
     PEREVISI.map(n=>'<button type="button" data-perevisi="'+n+'" class="'+(n===perevisiAwal?"terpilih":"")+'" onclick="pilihPerevisi('+i+',\''+jenis+'\',\''+n+'\')">'+n+'</button>').join("")+'</div>';
@@ -295,7 +387,8 @@ function renderTerbuka(terbuka){
         '<label>Harga barang (Rp)</label><input type="number" id="rh'+i+'" value="'+num(p.hargaPaket)+'">'+
         '<label>Ongkir dasar (Rp)</label><input type="number" id="ro'+i+'" value="'+num(p.ongkirDasar)+'">'+
         '<label>Tambahan ongkir (Rp)</label><input type="number" id="rt'+i+'" value="'+num(p.tambahanOngkir)+'">'+
-        '<label>Olshop</label><select id="rol'+i+'">'+masterOlshop.map(o=>'<option '+(o===p.olshopName?"selected":"")+'>'+esc(o)+'</option>').join("")+'</select>'+
+        '<label>Olshop</label><select id="rol'+i+'">'+opsiOlshop(p, f)+'</select>'+
+        (f.usulanOlshop && f.usulanOlshop!==p.olshopName ? '<div class="usulan-olshop">Usulan kemiripan terdekat: '+esc(f.usulanOlshop)+' (sudah terpilih — periksa sebelum simpan)</div>' : "")+
         tombolPerevisi(i,"rev")+
         '<div class="galat" id="rgalat'+i+'"></div>'+
         '<div class="aksi"><button class="btn-or" onclick="kirimRevisi('+i+')">Simpan Revisi</button></div>'+
@@ -410,11 +503,11 @@ function selesaiDanRender(entry){
 }
 
 async function kirimRevisi(i){
-  const terbuka = openFlags(state.flags, state.selesai);
-  const f = terbuka[i]; if(!f) return;
+  const f = (state.terbukaTampil||[])[i]; if(!f) return;
   const p = f.p;
   const baru = { hargaPaket: num(document.getElementById("rh"+i).value), ongkirDasar: num(document.getElementById("ro"+i).value),
     tambahanOngkir: num(document.getElementById("rt"+i).value), olshopName: document.getElementById("rol"+i).value };
+  if(!String(baru.olshopName||"").trim()){ document.getElementById("rgalat"+i).textContent = "Pilih olshop dulu dari daftar master."; return; }
   const perevisi = bacaPerevisi(i, "rev");
   if(!perevisi){ document.getElementById("rgalat"+i).textContent = "Pilih perevisi dulu (Nathan atau Boss)."; return; }
   document.getElementById("rgalat"+i).textContent = "";
@@ -427,8 +520,7 @@ async function kirimRevisi(i){
 }
 
 async function kirimAman(i){
-  const terbuka = openFlags(state.flags, state.selesai);
-  const f = terbuka[i]; if(!f) return;
+  const f = (state.terbukaTampil||[])[i]; if(!f) return;
   const p = f.p;
   const galat = document.getElementById("agalat"+i);
   const perevisi = bacaPerevisi(i, "aman");
@@ -474,7 +566,7 @@ async function muat(){
     const log = await muatLogServer(tgl, pkgs);
     // Selesai server = log Drive (utama) + penanda [AUDIT-BENAR] lama bila ada.
     const serverSelesai = gabungSelesai(log.daftar, serverDone(pkgs));
-    state = { tgl, pkgs, flags: computeFlags(pkgs), serverSelesai,
+    state = { tgl, pkgs, flags: computeFlags(pkgs, masterOlshop), serverSelesai, saring: state.saring||"", terbukaTampil: [],
       selesai: gabungSelesai(muatSelesaiLokal(tgl), serverSelesai), tab: state.tab };
     render();
     st.textContent = "Data per "+new Date().toLocaleTimeString("id-ID")+" — sumber: Apps Script getInitData (sama dengan aplikasi kurir)."+(log.pesan?" "+log.pesan+".":"");
