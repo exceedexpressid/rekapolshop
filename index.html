@@ -3750,7 +3750,12 @@ function DashboardApp() {
   }, React.createElement("button", {
     onClick: () => setActiveTab('olshop'),
     className: `px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${activeTab === 'olshop' ? 'bg-[#d9531e] text-white' : 'bg-app-card text-slate-400 border border-app-border'}`
-  }, "Olshop"), React.createElement("button", {
+  }, "Olshop"), React.createElement("a", {
+    href: "audit.html",
+    className: "px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap bg-app-card text-amber-400 border border-app-border flex items-center"
+  }, React.createElement("i", {
+    className: "fas fa-clipboard-list mr-1.5"
+  }), "Audit"), React.createElement("button", {
     onClick: () => setActiveTab('kurir'),
     className: `px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${activeTab === 'kurir' ? 'bg-[#3b82f6] text-white' : 'bg-app-card text-slate-400 border border-app-border'}`
   }, "Kurir"), React.createElement("button", {
