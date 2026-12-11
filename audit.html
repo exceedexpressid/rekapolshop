@@ -13,14 +13,20 @@
   .bar input[type=date]{min-height:48px;border-radius:10px;border:1px solid #2b4470;background:#0e2450;color:#fff;padding:0 12px;font-size:15px}
   button{min-height:48px;border-radius:10px;border:0;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer}
   .btn-or{background:var(--or);color:#fff}.btn-ghost{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470}
+  .btn-aman{background:var(--green);color:#fff}
+  .btn-kecil{min-height:48px;font-size:13.5px;padding:0 12px}
   .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px}
   .chip{background:#0e2450;border:1px solid #2b4470;border-radius:999px;padding:8px 12px;font-size:13px}
   .chip b{color:#fff}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px;max-width:900px;margin:0 auto}
+  .tab{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470;border-radius:10px}
+  .tab.aktif{background:var(--or);color:#fff;border-color:var(--or)}
   main{padding:0 16px 32px;display:grid;gap:12px;max-width:900px;margin:0 auto}
   .card{background:var(--card);color:var(--ink);border-radius:14px;padding:14px}
   .card h2{font-size:16px;margin:0 0 2px}.card .sub{font-size:13px;color:var(--mut)}
   .badge{display:inline-block;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;color:#fff}
   .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}.b-metode{background:#2563eb}
+  .b-aman{background:var(--green)}.b-revisi{background:#2563eb}.b-lokal{background:#64748b}
   .row{display:flex;gap:12px;margin-top:10px}
   .foto{width:110px;min-width:110px;height:110px;border-radius:10px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;overflow:hidden}
   .foto img{width:100%;height:100%;object-fit:cover}
@@ -28,14 +34,24 @@
   th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
   th{color:var(--mut);font-weight:600}
   .sebab{margin-top:8px;font-size:13.5px}.usulan{margin-top:4px;font-size:13.5px;color:#334155}
+  .tombol-utama{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
   .rev{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px;display:none}
   .rev.open{display:block}
   .rev label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
-  .rev input,.rev select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:15px}
+  .rev input[type=number],.rev input[type=text],.rev select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:15px}
   .rev .aksi{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .alasan-pilihan{display:grid;gap:8px;margin-top:6px}
+  .alasan-pilihan label{display:flex;align-items:center;gap:10px;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:14.5px;color:var(--ink);margin:0;cursor:pointer}
+  .alasan-pilihan input[type=radio]{width:20px;height:20px;accent-color:var(--green)}
+  .galat{color:var(--red);font-size:13.5px;margin-top:8px;min-height:18px}
   .note{font-size:12.5px;color:#a9bcd8;padding:0 16px 16px;max-width:900px;margin:0 auto}
   .empty{background:#0e2450;border:1px solid #2b4470;border-radius:14px;padding:18px;font-size:15px}
   .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;background:#0e2450;border-radius:10px;padding:10px;color:#cfe0f7}
+  .card .mono{margin-top:8px}
+  .tabel-ringkasan{background:var(--card);color:var(--ink);border-radius:14px;padding:14px;overflow-x:auto}
+  .tabel-ringkasan td.angka,.tabel-ringkasan th.angka{text-align:right}
+  .tabel-ringkasan tr.total td{font-weight:700;border-top:2px solid var(--line)}
+  .selesai-meta{font-size:13.5px;margin-top:6px;color:#334155}
 </style>
 </head>
 <body>
@@ -50,6 +66,7 @@
   <span id="statusMuat" style="font-size:13px;color:#a9bcd8"></span>
 </div>
 <div class="chips" id="ringkas"></div>
+<nav class="tabs" id="tabNav"></nav>
 <main id="daftar"><div class="empty">Memuat data…</div></main>
 <p class="note" id="catatanOcr"></p>
 
@@ -57,13 +74,15 @@
 // === KONFIGURASI ===
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzVHojspm17WSZU42RaMtgiNWJikRfGyTlPh1FczlDJS9JL52PxX0d9RpkNJYM4g424/exec";
 const APPSHEET_APP_ID = "APLIKASEXCEED-327461285";
-// Endpoint tulis revisi (Apps Script, action=revisiPaket). Kosong = mode baca-saja.
+// Endpoint tulis revisi (Apps Script, action=revisiPaket). Kosong = mode baca-saja:
+// penyelesaian (Revisi/Aman) tersimpan lokal per tanggal dan payload ditampilkan.
 // Isi dengan URL /exec yang sama sesudah revisi-audit.gs terpasang dan web app di-deploy ulang.
 const REVISI_ENDPOINT = "";
 
 // === LOGIKA TANDA MULAI (fungsi murni, diuji terpisah) ===
 const METODE_SAH_RP0 = ["GRATIS", "GRATIS ONGKIR"];
 const METODE_TRANSFER = ["TF OLSHOP", "TF KANTOR", "TRANSFER"];
+const ALASAN_AMAN = ["Sudah transfer/lunas", "Harga memang Rp0", "Label tidak memuat harga", "Lainnya"];
 function num(v){ const n = parseInt(String(v==null?"":v).replace(/\./g,"").replace(",","."), 10); return isNaN(n)?0:n; }
 function normDate(p){
   const v = String((p && (p.dateString || p.tanggal || p.tanggalMulai)) || "").trim();
@@ -111,7 +130,7 @@ function computeFlags(pkgs){
       if(ocrTotal!=="" && num(ocrTotal)!==total){
         flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_HARGA",
           sebab:"total label (OCR) Rp"+num(ocrTotal).toLocaleString("id-ID")+" != total input Rp"+total.toLocaleString("id-ID"),
-          usulan:"revisi harga/ongkir mengikuti label, atau tandai benar bila label yang keliru"});
+          usulan:"revisi harga/ongkir mengikuti label, atau tandai Aman bila label yang keliru"});
       }
       if(ocrTotal==="" && ocrField(p,["ocrTeks","ocr_teks"])!==""){
         flags.push({resi, p, tanda:"CEK_MANUAL", sebab:"harga tidak terbaca pada label (OCR berjalan, total kosong)",
@@ -123,7 +142,7 @@ function computeFlags(pkgs){
         if(kata.length && !kata.some(w=>olshop.includes(w))){
           flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_OLSHOP",
             sebab:"pengirim pada label \""+ocrPengirim+"\" tidak cocok dengan olshop pilihan \""+(p.olshopName||"")+"\"",
-            usulan:"revisi olshop mengikuti label, atau tandai benar bila label memakai nama lain yang sah"});
+            usulan:"revisi olshop mengikuti label, atau tandai Aman bila label memakai nama lain yang sah"});
         }
       }
     }
@@ -139,27 +158,100 @@ function fotoUrl(p){
   if(fk.includes("drive") && m) return "https://drive.google.com/thumbnail?id="+m[0]+"&sz=w400";
   return "https://www.appsheet.com/template/gettablefileurl?appName="+APPSHEET_APP_ID+"&tableName=InputPaket&fileName="+encodeURIComponent(fk);
 }
+// --- Penyelesaian audit (Revisi/Aman): fungsi murni ---
+// Entri selesai: {resi, olshop, tindakan:"AMAN"|"REVISI", alasan, perevisi, waktu(ISO), terkirim:bool, payload}
+function resiSelesai(doneList){ return new Set((doneList||[]).map(d=>String(d.resi))); }
+function openFlags(flags, doneList){
+  const done = resiSelesai(doneList);
+  return (flags||[]).filter(f=>!done.has(String(f.resi)));
+}
+function catatSelesai(doneList, entry){
+  const out = (doneList||[]).filter(d=>String(d.resi)!==String(entry.resi));
+  out.push(entry);
+  return out;
+}
+function serverDone(pkgs){
+  // Paket yang sudah ditandai [AUDIT-BENAR] di server (keterangan) = selesai Aman tercatat server.
+  const out = [];
+  for(const p of (pkgs||[])){
+    if(/AUDIT-BENAR/.test(String(p.keterangan||""))){
+      out.push({resi:String(p.packageId||p.idPaket||""), olshop:String(p.olshopName||""),
+        tindakan:"AMAN", alasan:"tercatat di server [AUDIT-BENAR]", perevisi:"", waktu:"", terkirim:true, payload:null});
+    }
+  }
+  return out;
+}
+function gabungSelesai(lokal, server){
+  const lokalResi = resiSelesai(lokal);
+  return (lokal||[]).concat((server||[]).filter(d=>!lokalResi.has(String(d.resi))));
+}
+function ringkasanPerOlshop(pkgs, flags, doneList){
+  const done = resiSelesai(doneList);
+  const byOlshop = new Map();
+  const baris = nama => {
+    if(!byOlshop.has(nama)) byOlshop.set(nama, {olshop:nama, paket:0, bertandaResi:new Set(), direvisi:0, aman:0, terbuka:0});
+    return byOlshop.get(nama);
+  };
+  for(const p of (pkgs||[])) baris(String(p.olshopName||"(tanpa olshop)")).paket++;
+  for(const f of (flags||[])) baris(String(f.p.olshopName||"(tanpa olshop)")).bertandaResi.add(String(f.resi));
+  for(const d of (doneList||[])){
+    const r = baris(String(d.olshop||"(tanpa olshop)"));
+    if(d.tindakan==="REVISI") r.direvisi++; else r.aman++;
+  }
+  const rows = [...byOlshop.values()].map(r=>({
+    olshop:r.olshop, paket:r.paket, bertanda:r.bertandaResi.size,
+    direvisi:r.direvisi, aman:r.aman,
+    terbuka:[...r.bertandaResi].filter(x=>!done.has(x)).length
+  }));
+  rows.sort((a,b)=> b.terbuka-a.terbuka || b.bertanda-a.bertanda || b.paket-a.paket || a.olshop.localeCompare(b.olshop));
+  return rows;
+}
 // === LOGIKA TANDA SELESAI ===
 
 const rp = n => "Rp"+num(n).toLocaleString("id-ID");
 let masterOlshop = [];
+let state = { tgl:"", pkgs:[], flags:[], selesai:[], tab:"terbuka" };
 function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":t==="METODE_BEDA"?"b-metode":"b-manual"; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function kunciLokal(tgl){ return "auditSelesai_"+tgl; }
+function muatSelesaiLokal(tgl){
+  try{ const v = JSON.parse(localStorage.getItem(kunciLokal(tgl))||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; }
+}
+function simpanSelesaiLokal(tgl, list){
+  try{ localStorage.setItem(kunciLokal(tgl), JSON.stringify(list)); }catch(e){}
+}
+function namaPerevisi(){ try{ return localStorage.getItem("auditPerevisi")||""; }catch(e){ return ""; } }
+function ingatPerevisi(n){ try{ if(n) localStorage.setItem("auditPerevisi", n); }catch(e){} }
+function waktuTampil(iso){ if(!iso) return ""; const d=new Date(iso); return isNaN(d.getTime())?iso:d.toLocaleString("id-ID"); }
 
-function render(flags, pkgs, tgl){
+function render(){
+  const terbuka = openFlags(state.flags, state.selesai);
   const hitung = {};
-  flags.forEach(f=>hitung[f.tanda]=(hitung[f.tanda]||0)+1);
+  terbuka.forEach(f=>hitung[f.tanda]=(hitung[f.tanda]||0)+1);
   document.getElementById("ringkas").innerHTML =
-    '<span class="chip">Paket '+tgl+': <b>'+pkgs.length+'</b></span>' +
-    '<span class="chip">Tanda terbuka: <b>'+flags.length+'</b></span>' +
+    '<span class="chip">Paket '+esc(state.tgl)+': <b>'+state.pkgs.length+'</b></span>' +
+    '<span class="chip">Tanda terbuka: <b>'+terbuka.length+'</b></span>' +
+    '<span class="chip">Selesai: <b>'+state.selesai.length+'</b></span>' +
     Object.entries(hitung).map(([k,v])=>'<span class="chip">'+esc(k)+': <b>'+v+'</b></span>').join("");
-  const ocrAda = pkgs.some(adaOcr);
+  const ocrAda = state.pkgs.some(adaOcr);
   document.getElementById("catatanOcr").textContent = ocrAda
     ? "Kolom OCR terdeteksi pada data: tanda patroli OCR (salah olshop / salah harga / harga tidak terbaca) aktif."
     : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI (harga/ongkir Rp0, tagihan tidak cocok, metode kosong pada SUKSES). Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
+  document.getElementById("tabNav").innerHTML =
+    '<button class="tab'+(state.tab==="terbuka"?" aktif":"")+'" onclick="gantiTab(\'terbuka\')">Tanda Terbuka ('+terbuka.length+')</button>' +
+    '<button class="tab'+(state.tab==="selesai"?" aktif":"")+'" onclick="gantiTab(\'selesai\')">Selesai Hari Ini ('+state.selesai.length+')</button>' +
+    '<button class="tab'+(state.tab==="ringkasan"?" aktif":"")+'" onclick="gantiTab(\'ringkasan\')">Ringkasan per Olshop</button>';
+  if(state.tab==="selesai") renderSelesai();
+  else if(state.tab==="ringkasan") renderRingkasan();
+  else renderTerbuka(terbuka);
+}
+function gantiTab(t){ state.tab=t; render(); }
+
+function renderTerbuka(terbuka){
   const el = document.getElementById("daftar");
-  if(!flags.length){ el.innerHTML = '<div class="empty">Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.</div>'; return; }
-  el.innerHTML = flags.map((f,i)=>{
+  if(!terbuka.length){ el.innerHTML = '<div class="empty">Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.</div>'; return; }
+  const namaAwal = esc(namaPerevisi());
+  el.innerHTML = terbuka.map((f,i)=>{
     const p=f.p, fu=fotoUrl(p);
     const ocrTotal=ocrField(p,["ocrTotal","ocr_total","ocrTotalTagihan"]);
     const ocrPengirim=ocrField(p,["ocrPengirim","ocr_pengirim","ocrOlshop"]);
@@ -176,36 +268,132 @@ function render(flags, pkgs, tgl){
       '<tr><td>No. HP</td><td>'+esc(p.customerPhone||"")+'</td><td>'+ocrSel(ocrHp)+'</td></tr></table></div>'+
       '<div class="sebab"><b>Sebab tanda:</b> '+esc(f.sebab)+'</div>'+
       '<div class="usulan"><b>Usulan revisi:</b> '+esc(f.usulan)+'</div>'+
-      '<div style="margin-top:10px"><button class="btn-or" onclick="document.getElementById(\'rev'+i+'\').classList.toggle(\'open\')">Revisi</button></div>'+
+      '<div class="tombol-utama"><button class="btn-or" onclick="bukaPanel('+i+',\'rev\')">Revisi</button>'+
+      '<button class="btn-aman" onclick="bukaPanel('+i+',\'aman\')">Aman</button></div>'+
       '<div class="rev" id="rev'+i+'">'+
         '<label>Harga barang (Rp)</label><input type="number" id="rh'+i+'" value="'+num(p.hargaPaket)+'">'+
         '<label>Ongkir dasar (Rp)</label><input type="number" id="ro'+i+'" value="'+num(p.ongkirDasar)+'">'+
         '<label>Tambahan ongkir (Rp)</label><input type="number" id="rt'+i+'" value="'+num(p.tambahanOngkir)+'">'+
         '<label>Olshop</label><select id="rol'+i+'">'+masterOlshop.map(o=>'<option '+(o===p.olshopName?"selected":"")+'>'+esc(o)+'</option>').join("")+'</select>'+
-        '<label>Nama perevisi</label><input type="text" id="rn'+i+'" placeholder="Nama admin">'+
-        '<div class="aksi"><button class="btn-or" onclick="kirimRevisi('+i+',\''+esc(f.resi)+'\',false)">Simpan Revisi</button>'+
-        '<button class="btn-ghost" onclick="kirimRevisi('+i+',\''+esc(f.resi)+'\',true)">Tandai Benar (bukan kesalahan)</button></div>'+
+        '<label>Nama perevisi</label><input type="text" id="rn'+i+'" placeholder="Nama admin" value="'+namaAwal+'">'+
+        '<div class="aksi"><button class="btn-or" onclick="kirimRevisi('+i+')">Simpan Revisi</button></div>'+
         '<div id="hasil'+i+'" style="margin-top:10px"></div>'+
+      '</div>'+
+      '<div class="rev" id="aman'+i+'">'+
+        '<label>Alasan Aman (wajib pilih — data input dinyatakan benar apa adanya)</label>'+
+        '<div class="alasan-pilihan">'+ALASAN_AMAN.map(a=>'<label><input type="radio" name="alasan'+i+'" value="'+esc(a)+'"> '+esc(a)+'</label>').join("")+'</div>'+
+        '<label>Keterangan tambahan (wajib bila memilih Lainnya)</label><input type="text" id="aket'+i+'" placeholder="Keterangan alasan">'+
+        '<label>Nama perevisi</label><input type="text" id="an'+i+'" placeholder="Nama admin" value="'+namaAwal+'">'+
+        '<div class="galat" id="agalat'+i+'"></div>'+
+        '<div class="aksi"><button class="btn-aman" onclick="kirimAman('+i+')">Simpan Aman</button></div>'+
+        '<div id="ahasil'+i+'" style="margin-top:10px"></div>'+
       '</div></section>';
   }).join("");
 }
+function bukaPanel(i, jenis){
+  const rev=document.getElementById("rev"+i), aman=document.getElementById("aman"+i);
+  if(jenis==="rev"){ aman.classList.remove("open"); rev.classList.toggle("open"); }
+  else { rev.classList.remove("open"); aman.classList.toggle("open"); }
+}
 
-async function kirimRevisi(i, resi, tandaiBenar){
-  const payload = { action:"revisiPaket", packageId: resi, tandaiBenar: !!tandaiBenar,
-    hargaPaket: num(document.getElementById("rh"+i).value), ongkirDasar: num(document.getElementById("ro"+i).value),
-    tambahanOngkir: num(document.getElementById("rt"+i).value), olshopName: document.getElementById("rol"+i).value,
-    perevisi: document.getElementById("rn"+i).value || "admin" };
-  const out = document.getElementById("hasil"+i);
-  if(!REVISI_ENDPOINT){
-    out.innerHTML = '<div class="mono">Mode baca-saja: endpoint revisi belum terpasang (pasang revisi-audit.gs lalu isi REVISI_ENDPOINT). Payload yang akan dikirim:<br>'+esc(JSON.stringify(payload))+'</div>';
-    return;
-  }
-  out.textContent = "Mengirim revisi…";
+function renderSelesai(){
+  const el = document.getElementById("daftar");
+  if(!state.selesai.length){ el.innerHTML = '<div class="empty">Belum ada paket yang diselesaikan (Revisi/Aman) pada tanggal ini.</div>'; return; }
+  const urut = [...state.selesai].sort((a,b)=>String(b.waktu||"").localeCompare(String(a.waktu||"")));
+  el.innerHTML = urut.map(d=>{
+    const badge = d.tindakan==="AMAN" ? '<span class="badge b-aman">AMAN</span>' : '<span class="badge b-revisi">REVISI</span>';
+    const lokal = d.terkirim ? "" : ' <span class="badge b-lokal">tersimpan lokal, menunggu endpoint revisi</span>';
+    const payload = (!d.terkirim && d.payload) ? '<div class="mono">Payload yang akan dikirim:<br>'+esc(JSON.stringify(d.payload))+'</div>' : "";
+    const aksi = d.terkirim ? "" :
+      '<div class="tombol-utama">'+(REVISI_ENDPOINT?'<button class="btn-or btn-kecil" onclick="kirimUlang(\''+esc(d.resi)+'\')">Kirim Sekarang</button>':"")+
+      '<button class="btn-ghost btn-kecil" onclick="urungkan(\''+esc(d.resi)+'\')">Urungkan</button></div>';
+    return '<section class="card"><h2>'+esc(d.resi)+' '+badge+lokal+'</h2>'+
+      '<div class="sub">'+esc(d.olshop||"(tanpa olshop)")+'</div>'+
+      '<div class="selesai-meta"><b>Alasan:</b> '+esc(d.alasan||"-")+'</div>'+
+      '<div class="selesai-meta"><b>Perevisi:</b> '+esc(d.perevisi||"-")+(d.waktu?' · <b>Waktu:</b> '+esc(waktuTampil(d.waktu)):"")+'</div>'+
+      payload+aksi+'</section>';
+  }).join("");
+}
+
+function renderRingkasan(){
+  const el = document.getElementById("daftar");
+  const rows = ringkasanPerOlshop(state.pkgs, state.flags, state.selesai);
+  const tot = rows.reduce((a,r)=>({paket:a.paket+r.paket, bertanda:a.bertanda+r.bertanda, direvisi:a.direvisi+r.direvisi, aman:a.aman+r.aman, terbuka:a.terbuka+r.terbuka}), {paket:0,bertanda:0,direvisi:0,aman:0,terbuka:0});
+  el.innerHTML = '<div class="tabel-ringkasan"><table><tr><th>Olshop</th><th class="angka">Paket hari ini</th><th class="angka">Bertanda</th><th class="angka">Direvisi</th><th class="angka">Aman</th><th class="angka">Masih terbuka</th></tr>'+
+    rows.map(r=>'<tr><td>'+esc(r.olshop)+'</td><td class="angka">'+r.paket+'</td><td class="angka">'+r.bertanda+'</td><td class="angka">'+r.direvisi+'</td><td class="angka">'+r.aman+'</td><td class="angka">'+r.terbuka+'</td></tr>').join("")+
+    '<tr class="total"><td>Total</td><td class="angka">'+tot.paket+'</td><td class="angka">'+tot.bertanda+'</td><td class="angka">'+tot.direvisi+'</td><td class="angka">'+tot.aman+'</td><td class="angka">'+tot.terbuka+'</td></tr></table>'+
+    '<p style="font-size:12.5px;color:var(--mut)">Bertanda dihitung per resi (satu resi bisa punya lebih dari satu tanda). Paket yang ditandai Aman/Revisi berpindah dari kolom Masih terbuka ke kolom Aman/Direvisi.</p></div>';
+}
+
+async function kirimPayload(payload){
+  if(!REVISI_ENDPOINT) return {terkirim:false, pesan:"endpoint revisi belum terpasang"};
   try{
     const r = await fetch(REVISI_ENDPOINT, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(payload) });
     const j = await r.json();
-    out.textContent = j.status==="success" ? "Revisi tersimpan. Muat ulang data untuk melihat tanda tertutup." : ("Gagal: "+(j.message||JSON.stringify(j)));
-  }catch(e){ out.textContent = "Gagal mengirim: "+e.message; }
+    return j.status==="success" ? {terkirim:true, pesan:"tersimpan di server"} : {terkirim:false, pesan:"gagal: "+(j.message||JSON.stringify(j))};
+  }catch(e){ return {terkirim:false, pesan:"gagal mengirim: "+e.message}; }
+}
+function selesaiDanRender(entry){
+  const lokal = catatSelesai(muatSelesaiLokal(state.tgl), entry);
+  simpanSelesaiLokal(state.tgl, lokal);
+  state.selesai = gabungSelesai(lokal, serverDone(state.pkgs));
+  ingatPerevisi(entry.perevisi);
+  document.getElementById("statusMuat").textContent = entry.resi+" "+(entry.tindakan==="AMAN"?"ditandai Aman":"direvisi")+
+    (entry.terkirim?" — tersimpan di server.":" — tersimpan lokal, menunggu endpoint revisi.");
+  render();
+}
+
+async function kirimRevisi(i){
+  const terbuka = openFlags(state.flags, state.selesai);
+  const f = terbuka[i]; if(!f) return;
+  const p = f.p;
+  const baru = { hargaPaket: num(document.getElementById("rh"+i).value), ongkirDasar: num(document.getElementById("ro"+i).value),
+    tambahanOngkir: num(document.getElementById("rt"+i).value), olshopName: document.getElementById("rol"+i).value };
+  const perevisi = document.getElementById("rn"+i).value.trim() || "admin";
+  const alasan = "Revisi nilai: harga "+rp(p.hargaPaket)+"→"+rp(baru.hargaPaket)+", ongkir "+rp(num(p.ongkirDasar)+num(p.tambahanOngkir))+"→"+rp(baru.ongkirDasar+baru.tambahanOngkir)+
+    (baru.olshopName!==p.olshopName?", olshop "+(p.olshopName||"")+"→"+baru.olshopName:"");
+  const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: false, ...baru, alasan, perevisi };
+  const hasil = await kirimPayload(payload);
+  selesaiDanRender({ resi:f.resi, olshop:baru.olshopName, tindakan:"REVISI", alasan, perevisi,
+    waktu:new Date().toISOString(), terkirim:hasil.terkirim, payload: hasil.terkirim?null:payload });
+}
+
+async function kirimAman(i){
+  const terbuka = openFlags(state.flags, state.selesai);
+  const f = terbuka[i]; if(!f) return;
+  const p = f.p;
+  const galat = document.getElementById("agalat"+i);
+  const dipilih = document.querySelector('input[name="alasan'+i+'"]:checked');
+  const ket = document.getElementById("aket"+i).value.trim();
+  if(!dipilih){ galat.textContent = "Pilih alasan Aman dulu — tanda uang tidak boleh hilang tanpa jejak."; return; }
+  if(dipilih.value==="Lainnya" && !ket){ galat.textContent = "Alasan Lainnya wajib diisi keterangannya."; return; }
+  galat.textContent = "";
+  const alasan = dipilih.value + (ket ? " — "+ket : "");
+  const perevisi = document.getElementById("an"+i).value.trim() || "admin";
+  const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: true,
+    hargaPaket: num(p.hargaPaket), ongkirDasar: num(p.ongkirDasar), tambahanOngkir: num(p.tambahanOngkir),
+    olshopName: p.olshopName||"", alasan, perevisi };
+  const hasil = await kirimPayload(payload);
+  selesaiDanRender({ resi:f.resi, olshop:String(p.olshopName||""), tindakan:"AMAN", alasan, perevisi,
+    waktu:new Date().toISOString(), terkirim:hasil.terkirim, payload: hasil.terkirim?null:payload });
+}
+
+async function kirimUlang(resi){
+  const lokal = muatSelesaiLokal(state.tgl);
+  const entry = lokal.find(d=>String(d.resi)===String(resi));
+  if(!entry || !entry.payload) return;
+  const hasil = await kirimPayload(entry.payload);
+  if(hasil.terkirim){ entry.terkirim = true; entry.payload = null; simpanSelesaiLokal(state.tgl, lokal);
+    state.selesai = gabungSelesai(lokal, serverDone(state.pkgs)); }
+  document.getElementById("statusMuat").textContent = resi+": "+hasil.pesan;
+  render();
+}
+function urungkan(resi){
+  const lokal = muatSelesaiLokal(state.tgl).filter(d=>String(d.resi)!==String(resi));
+  simpanSelesaiLokal(state.tgl, lokal);
+  state.selesai = gabungSelesai(lokal, serverDone(state.pkgs));
+  document.getElementById("statusMuat").textContent = resi+" dikembalikan ke Tanda Terbuka.";
+  render();
 }
 
 async function muat(){
@@ -218,7 +406,9 @@ async function muat(){
     if(j.status!=="success") throw new Error("status "+j.status);
     masterOlshop = (j.data.olshop||[]).map(o=>o.namaOlshop||o.nama||o.olshopName||o.name||String(o)).filter(Boolean);
     const pkgs = (j.data.packages||[]).filter(p=>normDate(p)===tgl);
-    render(computeFlags(pkgs), pkgs, tgl);
+    state = { tgl, pkgs, flags: computeFlags(pkgs),
+      selesai: gabungSelesai(muatSelesaiLokal(tgl), serverDone(pkgs)), tab: state.tab };
+    render();
     st.textContent = "Data per "+new Date().toLocaleTimeString("id-ID")+" — sumber: Apps Script getInitData (sama dengan aplikasi kurir).";
   }catch(e){ st.textContent = "Gagal memuat: "+e.message; }
 }

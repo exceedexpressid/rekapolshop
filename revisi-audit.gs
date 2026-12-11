@@ -4,11 +4,14 @@
 //
 // Aksi baru: POST action=revisiPaket
 //   packageId, hargaPaket, ongkirDasar, tambahanOngkir, olshopName,
-//   tandaiBenar (1/0), perevisi
+//   tandaiBenar (1/0), alasan, perevisi
 // Perilaku: mengubah hanya kolom harga/ongkir/tambahan/olshop baris paket tsb,
 // menghitung ulang totalTagihan = harga + ongkirDasar + tambahan,
-// menulis log ke sheet LogRevisiAudit. tandaiBenar=1 tidak mengubah angka;
-// menandai keterangan dengan [AUDIT-BENAR] agar tanda tertutup di halaman audit.
+// menulis log ke sheet LogRevisiAudit. tandaiBenar=1 (tombol Aman di halaman
+// audit) tidak mengubah angka; WAJIB membawa alasan (mis. "Sudah
+// transfer/lunas") — tanpa alasan aksi ditolak, tanda uang tidak boleh hilang
+// tanpa jejak. Keterangan ditandai [AUDIT-BENAR] + alasan + perevisi agar
+// tanda tertutup di halaman audit; alasan juga masuk kolom log.
 
 var SHEET_PAKET = 'InputPaket';
 var SHEET_LOG = 'LogRevisiAudit';
@@ -71,6 +74,10 @@ function revisiPaket_(p) {
   baru.totalTagihan = baru.hargaPaket + baru.ongkirDasar + baru.tambahanOngkir;
   var tandaiBenar = String(p.tandaiBenar || '') === '1' || p.tandaiBenar === true;
   var perevisi = String(p.perevisi || 'admin');
+  var alasan = String(p.alasan || '').trim();
+  if (tandaiBenar && !alasan) {
+    return _json_({ status: 'error', message: 'Alasan wajib diisi untuk Aman (tandai benar) — tanda uang tidak boleh hilang tanpa jejak' });
+  }
 
   if (!tandaiBenar) {
     if (col.hargaPaket >= 0) sh.getRange(row + 1, col.hargaPaket + 1).setValue(baru.hargaPaket);
@@ -80,17 +87,20 @@ function revisiPaket_(p) {
     if (col.olshopName >= 0) sh.getRange(row + 1, col.olshopName + 1).setValue(baru.olshopName);
   } else if (col.keterangan >= 0) {
     var ket = String(data[row][col.keterangan] || '');
+    var catatan = '[AUDIT-BENAR] ' + alasan + ' — ' + perevisi;
     if (ket.indexOf('[AUDIT-BENAR]') < 0) {
-      sh.getRange(row + 1, col.keterangan + 1).setValue((ket + ' [AUDIT-BENAR]').trim());
+      sh.getRange(row + 1, col.keterangan + 1).setValue((ket + ' ' + catatan).trim());
+    } else {
+      sh.getRange(row + 1, col.keterangan + 1).setValue((ket + ' | ' + catatan).trim());
     }
   }
 
   var log = ss.getSheetByName(SHEET_LOG) || ss.insertSheet(SHEET_LOG);
-  if (log.getLastRow() === 0) log.appendRow(['waktu', 'packageId', 'jenis', 'lama', 'baru', 'perevisi']);
-  log.appendRow([new Date(), pid, tandaiBenar ? 'TANDAI_BENAR' : 'REVISI',
-    JSON.stringify(lama), JSON.stringify(baru), perevisi]);
+  if (log.getLastRow() === 0) log.appendRow(['waktu', 'packageId', 'jenis', 'lama', 'baru', 'perevisi', 'alasan']);
+  log.appendRow([new Date(), pid, tandaiBenar ? 'AMAN' : 'REVISI',
+    JSON.stringify(lama), JSON.stringify(baru), perevisi, alasan]);
 
-  return _json_({ status: 'success', packageId: pid, lama: lama, baru: baru, tandaiBenar: tandaiBenar });
+  return _json_({ status: 'success', packageId: pid, lama: lama, baru: baru, tandaiBenar: tandaiBenar, alasan: alasan });
 }
 
 // Tambahkan cabang ini ke doPost yang sudah ada (sebelum cabang default):
