@@ -1049,6 +1049,7 @@ async function muat(){
 function hariIniWIT(){ const d=new Date(Date.now()+9*3600*1000); return d.toISOString().slice(0,10); }
 document.getElementById("tgl").value = hariIniWIT();
 if(location.hash==="#ringkasan") state.tab = "ringkasan";
+window.addEventListener("hashchange", ()=>{ if(location.hash==="#ringkasan" && state.tab!=="ringkasan") gantiTab("ringkasan"); });
 document.getElementById("muat").onclick = muat;
 document.getElementById("hariIni").onclick = ()=>{ document.getElementById("tgl").value=hariIniWIT(); muat(); };
 muat();
