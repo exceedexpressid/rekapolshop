@@ -7,62 +7,80 @@
 <style>
   :root{--navy:#0b1e3a;--navy2:#12294d;--card:#ffffff;--ink:#16233b;--mut:#5b6b84;--or:#f97316;--red:#dc2626;--amber:#d97706;--green:#059669;--line:#e2e8f0}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--navy);color:#e8eef7}
-  header{padding:14px 16px;background:var(--navy2);position:sticky;top:0;z-index:5}
-  header h1{font-size:19px;margin:0} header p{margin:4px 0 0;font-size:12.5px;color:#a9bcd8}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;align-items:center}
-  .bar input[type=date]{min-height:48px;border-radius:10px;border:1px solid #2b4470;background:#0e2450;color:#fff;padding:0 12px;font-size:15px}
-  button{min-height:48px;border-radius:10px;border:0;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer}
+  header{padding:8px 16px;background:var(--navy2);position:sticky;top:0;z-index:5;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0} header p{margin:0;font-size:11.5px;color:#a9bcd8}
+  .bar{display:flex;gap:6px;flex-wrap:wrap;padding:6px 16px 2px;align-items:center;max-width:1400px;margin:0 auto}
+  .bar input[type=date]{min-height:40px;border-radius:9px;border:1px solid #2b4470;background:#0e2450;color:#fff;padding:0 10px;font-size:14px}
+  button{min-height:40px;border-radius:9px;border:0;padding:0 14px;font-size:14px;font-weight:600;cursor:pointer}
   .btn-or{background:var(--or);color:#fff}.btn-ghost{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470}
   .btn-aman{background:var(--green);color:#fff}
-  .btn-kecil{min-height:48px;font-size:13.5px;padding:0 12px}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px}
-  .chip{background:#0e2450;border:1px solid #2b4470;border-radius:999px;padding:8px 12px;font-size:13px}
+  .btn-kecil{min-height:40px;font-size:13px;padding:0 11px}
+  .chips{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:2px 16px 4px;max-width:1400px;margin:0 auto;scrollbar-width:none}
+  .chip{background:#0e2450;border:1px solid #2b4470;border-radius:999px;padding:5px 10px;font-size:12.5px;white-space:nowrap;flex:0 0 auto}
   .chip b{color:#fff}
-  .chips button{min-height:40px}
+  .chips button{min-height:32px}
   .chip-tombol{cursor:pointer;color:#dbe7fa;font-weight:600}
   .chip-tombol.aktif{background:var(--or);border-color:var(--or);color:#fff}
   .usulan-olshop{font-size:13px;color:#7c3aed;margin-top:4px;font-weight:600}
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px;max-width:900px;margin:0 auto}
-  .tab{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470;border-radius:10px}
+  .tabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:0 16px 5px;max-width:1400px;margin:0 auto;scrollbar-width:none}
+  .tab{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470;border-radius:9px;min-height:36px;font-size:13.5px;white-space:nowrap;flex:0 0 auto}
   .tab.aktif{background:var(--or);color:#fff;border-color:var(--or)}
-  main{padding:0 16px 32px;display:grid;gap:12px;max-width:900px;margin:0 auto}
-  .card{background:var(--card);color:var(--ink);border-radius:14px;padding:14px}
-  .card h2{font-size:16px;margin:0 0 2px}.card .sub{font-size:13px;color:var(--mut)}
-  .badge{display:inline-block;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;color:#fff}
+  main{padding:0 12px 28px;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));max-width:1400px;margin:0 auto;align-items:start}
+  main.lebar{grid-template-columns:1fr}
+  .card{background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px}
+  .card h2{font-size:15px;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .card .sub{font-size:12px;color:var(--mut);margin-top:1px}
+  .badge{display:inline-block;border-radius:999px;padding:3px 8px;font-size:10.5px;font-weight:700;color:#fff}
   .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}.b-metode{background:#2563eb}
   .b-aman{background:var(--green)}.b-revisi{background:#2563eb}.b-lokal{background:#64748b}
-  .row{display:flex;gap:12px;margin-top:10px}
-  .foto{width:132px;min-width:132px;height:132px;border-radius:10px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;overflow:hidden}
+  .row{display:flex;gap:9px;margin-top:4px}
+  .foto{width:60px;min-width:60px;height:60px;border-radius:8px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:10.5px;text-align:center;overflow:hidden}
   .foto img{width:100%;height:100%;object-fit:cover}
   .foto.klik{cursor:pointer}
+  .info{flex:1;min-width:0}
+  .angka{font-size:12px;font-weight:600;color:#1e3a5f;margin-top:2px}
+  .angka .nol{color:var(--red)}
+  .hpbaris{font-size:12.5px;color:#334155;margin-top:1px}
+  .hpbaris .buruk{color:var(--red);font-weight:700}
+  .sebab{font-size:12px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .penampil{position:fixed;inset:0;background:rgba(4,10,24,.96);z-index:50;display:none;flex-direction:column}
   .penampil.open{display:flex}
   .penampil .kepala{display:flex;align-items:center;gap:10px;padding:10px 12px}
   .penampil .kepala .judul{font-size:14px;color:#dbe7fa}
   .penampil .isi{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 8px 12px}
   .penampil img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
-  table{width:100%;border-collapse:collapse;font-size:13.5px}
-  th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
   th{color:var(--mut);font-weight:600}
-  .sebab{margin-top:8px;font-size:13.5px}.usulan{margin-top:4px;font-size:13.5px;color:#334155}
-  .tombol-utama{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-  .rev{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px;display:none}
+  .usulan{margin-top:4px;font-size:13px;color:#334155}
+  .tombol-utama{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .tombol-utama button{flex:1;min-height:34px;font-size:13px}
+  .rincian{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+  .rincian.open{display:block}
+  .rev{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;display:none}
   .rev.open{display:block}
-  .rev label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
-  .rev input[type=number],.rev input[type=text],.rev select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:15px}
-  .rev .aksi{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-  .perevisi-pilihan{display:flex;gap:8px;margin-top:6px}
-  .perevisi-pilihan button{flex:1;background:#fff;color:var(--ink);border:1.5px solid var(--line);min-height:48px;font-size:15px}
-  .perevisi-pilihan button.terpilih{background:var(--navy2);color:#fff;border-color:var(--navy2);box-shadow:inset 0 -3px 0 var(--or)}
-  .galat{color:var(--red);font-size:13.5px;margin-top:8px;min-height:18px}
-  .note{font-size:12.5px;color:#a9bcd8;padding:0 16px 16px;max-width:900px;margin:0 auto}
-  .empty{background:#0e2450;border:1px solid #2b4470;border-radius:14px;padding:18px;font-size:15px}
-  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;background:#0e2450;border-radius:10px;padding:10px;color:#cfe0f7}
+  .rev label{display:block;font-size:12.5px;color:var(--mut);margin:7px 0 3px}
+  .rev input[type=number],.rev input[type=text],.rev select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 11px;font-size:15px}
+  .rev .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .rev .totalpratinjau{font-size:14px;font-weight:700;color:#1e3a5f;margin-top:8px}
+  .rev .aksi{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .galat{color:var(--red);font-size:13px;margin-top:6px;min-height:16px}
+  .note{font-size:12px;color:#a9bcd8;padding:0 16px 16px;max-width:1400px;margin:0 auto}
+  .empty{background:#0e2450;border:1px solid #2b4470;border-radius:12px;padding:16px;font-size:14px;grid-column:1/-1}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;background:#0e2450;border-radius:9px;padding:9px;color:#cfe0f7}
   .card .mono{margin-top:8px}
-  .tabel-ringkasan{background:var(--card);color:var(--ink);border-radius:14px;padding:14px;overflow-x:auto}
+  .tabel-ringkasan{background:var(--card);color:var(--ink);border-radius:12px;padding:12px;overflow-x:auto;grid-column:1/-1}
   .tabel-ringkasan td.angka,.tabel-ringkasan th.angka{text-align:right}
   .tabel-ringkasan tr.total td{font-weight:700;border-top:2px solid var(--line)}
-  .selesai-meta{font-size:13.5px;margin-top:6px;color:#334155}
+  .selesai-meta{font-size:13px;margin-top:5px;color:#334155}
+  @media (max-width:560px){
+    main{grid-template-columns:1fr;padding:0 8px 24px;gap:8px}
+    .card{padding:9px 10px}
+    .foto{width:56px;min-width:56px;height:56px}
+    #statusMuat{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    header p{display:none}
+    .rev .grid3{grid-template-columns:1fr 1fr 1fr}
+  }
 </style>
 </head>
 <body>
@@ -74,7 +92,7 @@
   <input type="date" id="tgl">
   <button class="btn-or" id="muat">Muat Data</button>
   <button class="btn-ghost" id="hariIni">Hari Ini</button>
-  <span id="statusMuat" style="font-size:13px;color:#a9bcd8"></span>
+  <span id="statusMuat" style="font-size:12px;color:#a9bcd8"></span>
 </div>
 <div class="chips" id="ringkas"></div>
 <nav class="tabs" id="tabNav"></nav>
@@ -100,7 +118,6 @@ const REVISI_ENDPOINT = "https://script.google.com/macros/s/AKfycbzVHojspm17WSZU
 // === LOGIKA TANDA MULAI (fungsi murni, diuji terpisah) ===
 const METODE_SAH_RP0 = ["GRATIS", "GRATIS ONGKIR"];
 const METODE_TRANSFER = ["TF OLSHOP", "TF KANTOR", "TRANSFER"];
-const PEREVISI = ["Nathan", "Boss"];
 function num(v){ const n = parseInt(String(v==null?"":v).replace(/\./g,"").replace(",","."), 10); return isNaN(n)?0:n; }
 function normDate(p){
   const v = String((p && (p.dateString || p.tanggal || p.tanggalMulai)) || "").trim();
@@ -180,6 +197,12 @@ function computeFlags(pkgs, master){
       flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_HARGA", sebab:"ongkir Rp0",
         usulan:"isi ongkir sesuai zona/label (cek foto paket), lalu hitung ulang total tagihan"});
     }
+    const hpNorm = normHp(p.customerPhone);
+    if(hpNorm.length<9){
+      flags.push({resi, p, tanda:"CEK_MANUAL",
+        sebab:"No. HP tidak valid: \""+String(p.customerPhone||"(kosong)")+"\"",
+        usulan:"periksa No. HP penerima dari label/foto paket dan lengkapi di aplikasi kurir; tandai Aman hanya bila paket memang tanpa nomor HP penerima"});
+    }
     if(!metode && status==="SUKSES"){
       flags.push({resi, p, tanda:"METODE_BEDA", sebab:"SUKSES tanpa metode bayar",
         usulan:"lengkapi metode bayar (COD/CASH/TRANSFER) sebelum setoran"});
@@ -254,7 +277,7 @@ function fotoBesarUrl(p){
   return u.replace("sz=w400", "sz=w1200");
 }
 // --- Penyelesaian audit (Revisi/Aman): fungsi murni ---
-// Entri selesai: {resi, olshop, tindakan:"AMAN"|"REVISI", alasan, perevisi, waktu(ISO), terkirim:bool, payload}
+// Entri selesai: {resi, olshop, tindakan:"AMAN"|"REVISI", alasan, waktu(ISO), terkirim:bool, payload}
 function resiSelesai(doneList){ return new Set((doneList||[]).map(d=>String(d.resi))); }
 function openFlags(flags, doneList){
   const done = resiSelesai(doneList);
@@ -316,8 +339,6 @@ function muatSelesaiLokal(tgl){
 function simpanSelesaiLokal(tgl, list){
   try{ localStorage.setItem(kunciLokal(tgl), JSON.stringify(list)); }catch(e){}
 }
-function namaPerevisi(){ try{ return localStorage.getItem("auditPerevisi")||""; }catch(e){ return ""; } }
-function ingatPerevisi(n){ try{ if(n) localStorage.setItem("auditPerevisi", n); }catch(e){} }
 function waktuTampil(iso){ if(!iso) return ""; const d=new Date(iso); return isNaN(d.getTime())?iso:d.toLocaleString("id-ID"); }
 
 function render(){
@@ -358,65 +379,67 @@ function opsiOlshop(p, f){
 }
 function renderTerbuka(terbukaSemua){
   const el = document.getElementById("daftar");
+  el.classList.remove("lebar");
   const terbuka = state.saring ? terbukaSemua.filter(f=>f.tanda===state.saring) : terbukaSemua;
   state.terbukaTampil = terbuka;
   if(!terbuka.length){ el.innerHTML = '<div class="empty">'+(state.saring?("Tidak ada tanda "+esc(state.saring)+" terbuka pada tanggal ini."):"Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.")+'</div>'; return; }
-  const perevisiAwal = PEREVISI.includes(namaPerevisi()) ? namaPerevisi() : "";
-  const tombolPerevisi = (i, jenis) => '<label>Perevisi (wajib pilih)</label><div class="perevisi-pilihan" id="pv'+jenis+i+'">'+
-    PEREVISI.map(n=>'<button type="button" data-perevisi="'+n+'" class="'+(n===perevisiAwal?"terpilih":"")+'" onclick="pilihPerevisi('+i+',\''+jenis+'\',\''+n+'\')">'+n+'</button>').join("")+'</div>';
+  const rpR = n => { const v=num(n); if(v===0) return "0"; if(v>=1000){ const r=v/1000; return (Number.isInteger(r)?r:String(r).replace(".",","))+"rb"; } return String(v); };
+  const angkaNol = n => num(n)===0 ? '<span class="nol">'+rpR(n)+'</span>' : rpR(n);
   el.innerHTML = terbuka.map((f,i)=>{
     const p=f.p, fu=fotoUrl(p), fub=fotoBesarUrl(p);
     const ocrTotal=ocrField(p,["ocrTotal","ocr_total","ocrTotalTagihan"]);
     const ocrPengirim=ocrField(p,["ocrPengirim","ocr_pengirim","ocrOlshop"]);
     const ocrHp=ocrField(p,["ocrHp","ocr_hp","ocrPhone"]);
+    const ocrVolume=ocrField(p,["ocrTambahan","ocr_tambahan","ocrVolume","ocr_volume","ocrTambahanOngkir"]);
     const ocrSel = v => adaOcr(p) ? (v===""?"(kosong)":esc(v)) : "menunggu data OCR";
+    const hpNorm = normHp(p.customerPhone);
+    const hpTampil = hpNorm.length>=9 ? esc(hpNorm) : '<span class="buruk">'+esc(hpNorm||"(kosong)")+'</span>';
     return '<section class="card"><h2>'+esc(f.resi)+' <span class="badge '+badgeClass(f.tanda)+'">'+esc(f.tanda)+'</span></h2>'+
       '<div class="sub">'+esc(p.olshopName||"(tanpa olshop)")+' · '+esc(p.status||"")+' · '+esc(p.metodeBayar||"metode kosong")+'</div>'+
-      '<div class="row"><div class="foto'+(fu?" klik":"")+'"'+(fu?' onclick="bukaFoto(\''+esc(fub)+'\',\''+esc(f.resi)+'\')" title="Ketuk untuk memperbesar"':"")+'>'+(fu?'<img src="'+esc(fu)+'" alt="Foto label '+esc(f.resi)+'" loading="lazy">':"BELUM ADA FOTO")+'</div>'+
+      '<div class="row"><div class="foto'+(fu?" klik":"")+'"'+(fu?' onclick="bukaFoto(\''+esc(fub)+'\',\''+esc(f.resi)+'\')" title="Ketuk untuk memperbesar"':"")+'>'+(fu?'<img src="'+esc(fu)+'" alt="Foto label '+esc(f.resi)+'" loading="lazy" onerror="this.parentNode.textContent=&quot;BELUM ADA FOTO&quot;">':"BELUM ADA FOTO")+'</div>'+
+      '<div class="info">'+
+      '<div class="angka">Harga '+angkaNol(p.hargaPaket)+' · Ongkir '+angkaNol(p.ongkirDasar)+' · Vol '+rpR(p.tambahanOngkir)+' · Total '+angkaNol(p.totalTagihan)+'</div>'+
+      '<div class="hpbaris">HP '+hpTampil+'</div>'+
+      '<div class="sebab"><b>Sebab:</b> '+esc(f.sebab)+'</div>'+
+      '</div></div>'+
+      '<div class="tombol-utama"><button class="btn-ghost" onclick="bukaRincian('+i+')" id="btnrinc'+i+'">Rincian</button>'+
+      '<button class="btn-or" onclick="bukaPanel('+i+')">Revisi</button>'+
+      '<button class="btn-aman" onclick="kirimAman('+i+')">Aman</button></div>'+
+      '<div class="rincian" id="rinc'+i+'">'+
       '<table><tr><th>Field</th><th>Input aplikasi</th><th>Hasil baca OCR</th></tr>'+
       '<tr><td>Harga barang</td><td>'+rp(p.hargaPaket)+'</td><td>'+ocrSel(ocrField(p,["ocrHarga","ocr_harga"]))+'</td></tr>'+
-      '<tr><td>Ongkir</td><td>'+rp(num(p.ongkirDasar)+num(p.tambahanOngkir))+'</td><td>'+ocrSel(ocrField(p,["ocrOngkir","ocr_ongkir"]))+'</td></tr>'+
+      '<tr><td>Ongkir dasar</td><td>'+rp(p.ongkirDasar)+'</td><td>'+ocrSel(ocrField(p,["ocrOngkir","ocr_ongkir"]))+'</td></tr>'+
+      '<tr><td>Volume (tambahan ongkir)</td><td>'+rp(p.tambahanOngkir)+'</td><td>'+ocrSel(ocrVolume===""?"":rp(ocrVolume))+'</td></tr>'+
       '<tr><td>Total tagihan</td><td>'+rp(p.totalTagihan)+'</td><td>'+ocrSel(ocrTotal===""?"":rp(ocrTotal))+'</td></tr>'+
       '<tr><td>Pengirim/olshop</td><td>'+esc(p.olshopName||"")+'</td><td>'+ocrSel(ocrPengirim)+'</td></tr>'+
-      '<tr><td>No. HP</td><td>'+esc(p.customerPhone||"")+'</td><td>'+ocrSel(ocrHp)+'</td></tr></table></div>'+
-      '<div class="sebab"><b>Sebab tanda:</b> '+esc(f.sebab)+'</div>'+
-      '<div class="usulan"><b>Usulan revisi:</b> '+esc(f.usulan)+'</div>'+
-      '<div class="tombol-utama"><button class="btn-or" onclick="bukaPanel('+i+',\'rev\')">Revisi</button>'+
-      '<button class="btn-aman" onclick="bukaPanel('+i+',\'aman\')">Aman</button></div>'+
+      '<tr><td>No. HP</td><td>'+esc(p.customerPhone||"")+'</td><td>'+ocrSel(ocrHp)+'</td></tr></table>'+
+      '<div class="usulan"><b>Usulan revisi:</b> '+esc(f.usulan)+'</div></div>'+
       '<div class="rev" id="rev'+i+'">'+
-        '<label>Harga barang (Rp)</label><input type="number" id="rh'+i+'" value="'+num(p.hargaPaket)+'">'+
-        '<label>Ongkir dasar (Rp)</label><input type="number" id="ro'+i+'" value="'+num(p.ongkirDasar)+'">'+
-        '<label>Tambahan ongkir (Rp)</label><input type="number" id="rt'+i+'" value="'+num(p.tambahanOngkir)+'">'+
+        '<div class="grid3">'+
+        '<div><label>Harga barang (Rp)</label><input type="number" id="rh'+i+'" value="'+num(p.hargaPaket)+'" oninput="pratinjauTotal('+i+')"></div>'+
+        '<div><label>Ongkir dasar (Rp)</label><input type="number" id="ro'+i+'" value="'+num(p.ongkirDasar)+'" oninput="pratinjauTotal('+i+')"></div>'+
+        '<div><label>Volume (Rp)</label><input type="number" id="rt'+i+'" value="'+num(p.tambahanOngkir)+'" oninput="pratinjauTotal('+i+')"></div>'+
+        '</div>'+
         '<label>Olshop</label><select id="rol'+i+'">'+opsiOlshop(p, f)+'</select>'+
         (f.usulanOlshop && f.usulanOlshop!==p.olshopName ? '<div class="usulan-olshop">Usulan kemiripan terdekat: '+esc(f.usulanOlshop)+' (sudah terpilih — periksa sebelum simpan)</div>' : "")+
-        tombolPerevisi(i,"rev")+
+        '<div class="totalpratinjau" id="rtot'+i+'">Total tagihan: '+rp(num(p.hargaPaket)+num(p.ongkirDasar)+num(p.tambahanOngkir))+'</div>'+
         '<div class="galat" id="rgalat'+i+'"></div>'+
         '<div class="aksi"><button class="btn-or" onclick="kirimRevisi('+i+')">Simpan Revisi</button></div>'+
         '<div id="hasil'+i+'" style="margin-top:10px"></div>'+
-      '</div>'+
-      '<div class="rev" id="aman'+i+'">'+
-        '<label>Data input dinyatakan benar apa adanya — jejak tercatat: nama perevisi + waktu di LogRevisiAudit.</label>'+
-        tombolPerevisi(i,"aman")+
-        '<div class="galat" id="agalat'+i+'"></div>'+
-        '<div class="aksi"><button class="btn-aman" onclick="kirimAman('+i+')">Simpan Aman</button></div>'+
-        '<div id="ahasil'+i+'" style="margin-top:10px"></div>'+
       '</div></section>';
   }).join("");
 }
-function bukaPanel(i, jenis){
-  const rev=document.getElementById("rev"+i), aman=document.getElementById("aman"+i);
-  if(jenis==="rev"){ aman.classList.remove("open"); rev.classList.toggle("open"); }
-  else { rev.classList.remove("open"); aman.classList.toggle("open"); }
+function bukaRincian(i){
+  const r=document.getElementById("rinc"+i), b=document.getElementById("btnrinc"+i);
+  const buka = r.classList.toggle("open");
+  if(b) b.textContent = buka ? "Tutup Rincian" : "Rincian";
 }
-function pilihPerevisi(i, jenis, nama){
-  const grup = document.getElementById("pv"+jenis+i);
-  if(!grup) return;
-  grup.querySelectorAll("button").forEach(b=>b.classList.toggle("terpilih", b.dataset.perevisi===nama));
+function bukaPanel(i){
+  document.getElementById("rev"+i).classList.toggle("open");
 }
-function bacaPerevisi(i, jenis){
-  const grup = document.getElementById("pv"+jenis+i);
-  const t = grup && grup.querySelector("button.terpilih");
-  return t ? t.dataset.perevisi : "";
+function pratinjauTotal(i){
+  const t = num(document.getElementById("rh"+i).value)+num(document.getElementById("ro"+i).value)+num(document.getElementById("rt"+i).value);
+  document.getElementById("rtot"+i).textContent = "Total tagihan: "+rp(t);
 }
 function bukaFoto(url, resi){
   const penampil = document.getElementById("penampilFoto");
@@ -432,6 +455,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") tutupFoto(); });
 
 function renderSelesai(){
   const el = document.getElementById("daftar");
+  el.classList.add("lebar");
   if(!state.selesai.length){ el.innerHTML = '<div class="empty">Belum ada paket yang diselesaikan (Revisi/Aman) pada tanggal ini.</div>'; return; }
   const urut = [...state.selesai].sort((a,b)=>String(b.waktu||"").localeCompare(String(a.waktu||"")));
   el.innerHTML = urut.map(d=>{
@@ -444,13 +468,14 @@ function renderSelesai(){
     return '<section class="card"><h2>'+esc(d.resi)+' '+badge+lokal+'</h2>'+
       '<div class="sub">'+esc(d.olshop||"(tanpa olshop)")+'</div>'+
       (d.alasan?'<div class="selesai-meta"><b>Keterangan:</b> '+esc(d.alasan)+'</div>':"")+
-      '<div class="selesai-meta"><b>Perevisi:</b> '+esc(d.perevisi||"-")+(d.waktu?' · <b>Waktu:</b> '+esc(waktuTampil(d.waktu)):"")+'</div>'+
+      (d.waktu?'<div class="selesai-meta"><b>Waktu:</b> '+esc(waktuTampil(d.waktu))+'</div>':"")+
       payload+aksi+'</section>';
   }).join("");
 }
 
 function renderRingkasan(){
   const el = document.getElementById("daftar");
+  el.classList.add("lebar");
   const rows = ringkasanPerOlshop(state.pkgs, state.flags, state.selesai);
   const tot = rows.reduce((a,r)=>({paket:a.paket+r.paket, bertanda:a.bertanda+r.bertanda, direvisi:a.direvisi+r.direvisi, aman:a.aman+r.aman, terbuka:a.terbuka+r.terbuka}), {paket:0,bertanda:0,direvisi:0,aman:0,terbuka:0});
   el.innerHTML = '<div class="tabel-ringkasan"><table><tr><th>Olshop</th><th class="angka">Paket hari ini</th><th class="angka">Bertanda</th><th class="angka">Direvisi</th><th class="angka">Aman</th><th class="angka">Masih terbuka</th></tr>'+
@@ -473,7 +498,7 @@ function entriLogKeSelesai(entri, pkgs){
   for(const e of (entri||[])){
     const p = (pkgs||[]).find(x=>String(x.packageId||x.idPaket||"")===String(e.resi));
     const alasan = (e.tindakan==="REVISI" && e.lama && e.baru)
-      ? "Revisi nilai: harga "+rp(e.lama.hargaPaket)+"→"+rp(e.baru.hargaPaket)+", ongkir "+rp(num(e.lama.ongkirDasar)+num(e.lama.tambahanOngkir))+"→"+rp(num(e.baru.ongkirDasar)+num(e.baru.tambahanOngkir))+
+      ? "Revisi nilai: harga "+rp(e.lama.hargaPaket)+"→"+rp(e.baru.hargaPaket)+", ongkir "+rp(e.lama.ongkirDasar)+"→"+rp(e.baru.ongkirDasar)+", volume "+rp(e.lama.tambahanOngkir)+"→"+rp(e.baru.tambahanOngkir)+
         (e.baru.olshopName && e.lama.olshopName!==e.baru.olshopName ? ", olshop "+e.lama.olshopName+"→"+e.baru.olshopName : "")
       : "";
     perResi.set(String(e.resi), { resi:String(e.resi),
@@ -496,7 +521,6 @@ function selesaiDanRender(entry){
   const lokal = catatSelesai(muatSelesaiLokal(state.tgl), entry);
   simpanSelesaiLokal(state.tgl, lokal);
   state.selesai = gabungSelesai(lokal, state.serverSelesai);
-  ingatPerevisi(entry.perevisi);
   document.getElementById("statusMuat").textContent = entry.resi+" "+(entry.tindakan==="AMAN"?"ditandai Aman":"direvisi")+
     (entry.terkirim?" — tersimpan di server.":" — tersimpan lokal, menunggu endpoint revisi.");
   render();
@@ -508,30 +532,24 @@ async function kirimRevisi(i){
   const baru = { hargaPaket: num(document.getElementById("rh"+i).value), ongkirDasar: num(document.getElementById("ro"+i).value),
     tambahanOngkir: num(document.getElementById("rt"+i).value), olshopName: document.getElementById("rol"+i).value };
   if(!String(baru.olshopName||"").trim()){ document.getElementById("rgalat"+i).textContent = "Pilih olshop dulu dari daftar master."; return; }
-  const perevisi = bacaPerevisi(i, "rev");
-  if(!perevisi){ document.getElementById("rgalat"+i).textContent = "Pilih perevisi dulu (Nathan atau Boss)."; return; }
   document.getElementById("rgalat"+i).textContent = "";
-  const alasan = "Revisi nilai: harga "+rp(p.hargaPaket)+"→"+rp(baru.hargaPaket)+", ongkir "+rp(num(p.ongkirDasar)+num(p.tambahanOngkir))+"→"+rp(baru.ongkirDasar+baru.tambahanOngkir)+
+  const alasan = "Revisi nilai: harga "+rp(p.hargaPaket)+"→"+rp(baru.hargaPaket)+", ongkir "+rp(p.ongkirDasar)+"→"+rp(baru.ongkirDasar)+", volume "+rp(p.tambahanOngkir)+"→"+rp(baru.tambahanOngkir)+
     (baru.olshopName!==p.olshopName?", olshop "+(p.olshopName||"")+"→"+baru.olshopName:"");
-  const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: false, ...baru, alasan, perevisi };
+  const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: false, ...baru, alasan };
   const hasil = await kirimPayload(payload);
-  selesaiDanRender({ resi:f.resi, olshop:baru.olshopName, tindakan:"REVISI", alasan, perevisi,
+  selesaiDanRender({ resi:f.resi, olshop:baru.olshopName, tindakan:"REVISI", alasan,
     waktu:new Date().toISOString(), terkirim:hasil.terkirim, payload: hasil.terkirim?null:payload });
 }
 
 async function kirimAman(i){
   const f = (state.terbukaTampil||[])[i]; if(!f) return;
   const p = f.p;
-  const galat = document.getElementById("agalat"+i);
-  const perevisi = bacaPerevisi(i, "aman");
-  if(!perevisi){ galat.textContent = "Pilih perevisi dulu (Nathan atau Boss)."; return; }
-  galat.textContent = "";
   const alasan = "";
   const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: true,
     hargaPaket: num(p.hargaPaket), ongkirDasar: num(p.ongkirDasar), tambahanOngkir: num(p.tambahanOngkir),
-    olshopName: p.olshopName||"", alasan, perevisi };
+    olshopName: p.olshopName||"", alasan };
   const hasil = await kirimPayload(payload);
-  selesaiDanRender({ resi:f.resi, olshop:String(p.olshopName||""), tindakan:"AMAN", alasan, perevisi,
+  selesaiDanRender({ resi:f.resi, olshop:String(p.olshopName||""), tindakan:"AMAN", alasan,
     waktu:new Date().toISOString(), terkirim:hasil.terkirim, payload: hasil.terkirim?null:payload });
 }
 
@@ -569,7 +587,7 @@ async function muat(){
     state = { tgl, pkgs, flags: computeFlags(pkgs, masterOlshop), serverSelesai, saring: state.saring||"", terbukaTampil: [],
       selesai: gabungSelesai(muatSelesaiLokal(tgl), serverSelesai), tab: state.tab };
     render();
-    st.textContent = "Data per "+new Date().toLocaleTimeString("id-ID")+" — sumber: Apps Script getInitData (sama dengan aplikasi kurir)."+(log.pesan?" "+log.pesan+".":"");
+    st.textContent = "Data "+new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+" · sumber getInitData"+(log.pesan?" · "+log.pesan:"");
   }catch(e){ st.textContent = "Gagal memuat: "+e.message; }
 }
 function hariIniWIT(){ const d=new Date(Date.now()+9*3600*1000); return d.toISOString().slice(0,10); }
