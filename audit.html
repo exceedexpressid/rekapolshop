@@ -21,7 +21,6 @@
   .chips button{min-height:32px}
   .chip-tombol{cursor:pointer;color:#dbe7fa;font-weight:600}
   .chip-tombol.aktif{background:var(--or);border-color:var(--or);color:#fff}
-  .usulan-olshop{font-size:13px;color:#7c3aed;margin-top:4px;font-weight:600}
   .tabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:0 16px 5px;max-width:1400px;margin:0 auto;scrollbar-width:none}
   .tab{background:#0e2450;color:#dbe7fa;border:1px solid #2b4470;border-radius:9px;min-height:36px;font-size:13.5px;white-space:nowrap;flex:0 0 auto}
   .tab.aktif{background:var(--or);color:#fff;border-color:var(--or)}
@@ -31,7 +30,8 @@
   .card h2{font-size:15px;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .card .sub{font-size:12px;color:var(--mut);margin-top:1px}
   .badge{display:inline-block;border-radius:999px;padding:3px 8px;font-size:10.5px;font-weight:700;color:#fff}
-  .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}.b-metode{background:#2563eb}
+  .b-harga{background:var(--red)}.b-olshop{background:#7c3aed}.b-manual{background:var(--amber)}
+  .b-metode-tf{background:#2563eb}.b-metode-cash{background:#0f766e}.b-metode-kosong{background:var(--amber)}
   .b-aman{background:var(--green)}.b-revisi{background:#2563eb}.b-lokal{background:#64748b}
   .row{display:flex;gap:9px;margin-top:4px}
   .foto{width:60px;min-width:60px;height:60px;border-radius:8px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:10.5px;text-align:center;overflow:hidden}
@@ -57,13 +57,6 @@
   .tombol-utama button{flex:1;min-height:34px;font-size:13px}
   .rincian{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
   .rincian.open{display:block}
-  .rev{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;display:none}
-  .rev.open{display:block}
-  .rev label{display:block;font-size:12.5px;color:var(--mut);margin:7px 0 3px}
-  .rev input[type=number],.rev input[type=text],.rev select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 11px;font-size:15px}
-  .rev .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
-  .rev .totalpratinjau{font-size:14px;font-weight:700;color:#1e3a5f;margin-top:8px}
-  .rev .aksi{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
   .galat{color:var(--red);font-size:13px;margin-top:6px;min-height:16px}
   .note{font-size:12px;color:#a9bcd8;padding:0 16px 16px;max-width:1400px;margin:0 auto}
   .empty{background:#0e2450;border:1px solid #2b4470;border-radius:12px;padding:16px;font-size:14px;grid-column:1/-1}
@@ -79,7 +72,6 @@
     .foto{width:56px;min-width:56px;height:56px}
     #statusMuat{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     header p{display:none}
-    .rev .grid3{grid-template-columns:1fr 1fr 1fr}
   }
 </style>
 </head>
@@ -110,14 +102,20 @@ const APPSHEET_APP_ID = "APLIKASEXCEED-327461285";
 // Endpoint revisi + log audit (Apps Script: POST action=revisiPaket,
 // GET action=getAuditLog). Log audit tersimpan sebagai berkas .jsonl bulanan
 // di folder Drive "Exceed Audit Log" — Spreadsheet tidak memuat log.
-// Kosong = mode lokal: penyelesaian (Revisi/Aman) tersimpan di browser per
+// Tombol Revisi dihapus atas arahan ell 2026-12-11 16:49 WIT: koreksi data di
+// aplikasi kurir/monitoring, tanda gugur sendiri saat data terkoreksi; halaman
+// ini hanya menandai Aman untuk kasus terbukti sah.
+// Kosong = mode lokal: Aman tersimpan di browser per
 // tanggal dan payload ditampilkan, berlabel jujur.
 // Isi dengan URL /exec yang sama sesudah revisi-audit.gs terpasang dan web app di-deploy ulang.
 const REVISI_ENDPOINT = "https://script.google.com/macros/s/AKfycbzVHojspm17WSZU42RaMtgiNWJikRfGyTlPh1FczlDJS9JL52PxX0d9RpkNJYM4g424/exec";
 
 // === LOGIKA TANDA MULAI (fungsi murni, diuji terpisah) ===
 const METODE_SAH_RP0 = ["GRATIS", "GRATIS ONGKIR"];
-const METODE_TRANSFER = ["TF OLSHOP", "TF KANTOR", "TRANSFER"];
+// Nilai metode nyata di data: "CASH", "TF OLSHOP", "TF KANTOR", "" (kosong).
+// TF olshop: pembeli sudah transfer ke olshop -> harga/ongkir Rp0 sah.
+const METODE_TF_OLSHOP = ["TF OLSHOP", "TRANSFER OLSHOP", "TF"];
+const METODE_TRANSFER_KANTOR = ["TF KANTOR", "TRANSFER KANTOR"];
 function num(v){ const n = parseInt(String(v==null?"":v).replace(/\./g,"").replace(",","."), 10); return isNaN(n)?0:n; }
 function normDate(p){
   const v = String((p && (p.dateString || p.tanggal || p.tanggalMulai)) || "").trim();
@@ -186,16 +184,32 @@ function computeFlags(pkgs, master){
     const harga = num(p.hargaPaket), ongkir = num(p.ongkirDasar)+num(p.tambahanOngkir), total = num(p.totalTagihan);
     if(status === "CANCEL") continue;
     if(/AUDIT-BENAR/.test(String(p.keterangan||""))) continue; // penanda lama sebelum log pindah ke Drive
-    // --- Tahap 0 (tanpa AI): anomali harga dari data yang sudah ada ---
-    if(harga===0 && !METODE_SAH_RP0.includes(metode)){
-      const transfer = METODE_TRANSFER.includes(metode);
-      flags.push({resi, p, tanda: transfer?"CEK_MANUAL":"KEMUNGKINAN_SALAH_HARGA",
-        sebab: "harga barang Rp0" + (transfer?" (metode transfer — verifikasi harga sudah ditransfer olshop)":""),
-        usulan: "isi harga barang dari label/foto paket, lalu hitung ulang total tagihan"});
-    }
-    if(ongkir===0 && !METODE_SAH_RP0.includes(metode)){
-      flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_HARGA", sebab:"ongkir Rp0",
-        usulan:"isi ongkir sesuai zona/label (cek foto paket), lalu hitung ulang total tagihan"});
+    // --- Tahap 0 (tanpa AI): metode bayar menentukan tanda harga ---
+    const tfOlshop = METODE_TF_OLSHOP.includes(metode);
+    const tfKantor = METODE_TRANSFER_KANTOR.includes(metode);
+    const gratis = METODE_SAH_RP0.includes(metode);
+    if(!metode){
+      // Metode kosong: sah/tidaknya Rp0 tidak bisa dinilai -> CEK_MANUAL,
+      // tanpa tanda harga dobel untuk paket yang sama.
+      if(status==="SUKSES"){
+        flags.push({resi, p, tanda:"CEK_MANUAL", sebab:"metode bayar kosong pada paket SUKSES",
+          usulan:"lengkapi metode bayar (CASH/TF OLSHOP/TF KANTOR) di aplikasi kurir/monitoring sebelum setoran"});
+      } else if(harga===0 || ongkir===0){
+        const nol = [harga===0?"harga barang Rp0":null, ongkir===0?"ongkir Rp0":null].filter(Boolean).join(" dan ");
+        flags.push({resi, p, tanda:"CEK_MANUAL",
+          sebab:"metode bayar kosong — "+nol+" tidak bisa dinilai sah atau salah",
+          usulan:"isi metode bayar di aplikasi kurir/monitoring; bila TF olshop, Rp0 sah dan tanda gugur sendiri; bila CASH, lengkapi harga/ongkir dari label"});
+      }
+    } else if(!gratis){
+      if(harga===0 && !tfOlshop){
+        flags.push({resi, p, tanda: tfKantor?"CEK_MANUAL":"KEMUNGKINAN_SALAH_HARGA",
+          sebab: "harga barang Rp0" + (tfKantor?" (metode TF kantor — verifikasi harga sudah ditransfer ke kantor)":""),
+          usulan: "koreksi harga barang dari label/foto paket di aplikasi kurir/monitoring, lalu hitung ulang total tagihan"});
+      }
+      if(ongkir===0 && !tfOlshop){
+        flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_HARGA", sebab:"ongkir Rp0",
+          usulan:"koreksi ongkir sesuai zona/label di aplikasi kurir/monitoring (cek foto paket), lalu hitung ulang total tagihan"});
+      }
     }
     const hpNorm = normHp(p.customerPhone);
     if(hpNorm.length<9){
@@ -203,14 +217,10 @@ function computeFlags(pkgs, master){
         sebab:"No. HP tidak valid: \""+String(p.customerPhone||"(kosong)")+"\"",
         usulan:"periksa No. HP penerima dari label/foto paket dan lengkapi di aplikasi kurir; tandai Aman hanya bila paket memang tanpa nomor HP penerima"});
     }
-    if(!metode && status==="SUKSES"){
-      flags.push({resi, p, tanda:"METODE_BEDA", sebab:"SUKSES tanpa metode bayar",
-        usulan:"lengkapi metode bayar (COD/CASH/TRANSFER) sebelum setoran"});
-    }
-    if(harga>0 && harga+ongkir!==total){
+    if(harga+ongkir!==total){
       flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_HARGA",
         sebab:"tagihan Rp"+total.toLocaleString("id-ID")+" != harga Rp"+harga.toLocaleString("id-ID")+" + ongkir Rp"+ongkir.toLocaleString("id-ID"),
-        usulan:"samakan total tagihan dengan harga + ongkir + tambahan"});
+        usulan:"koreksi di aplikasi kurir/monitoring agar total tagihan = harga + ongkir + volume (berlaku semua metode bayar)"});
     }
     // --- Tahap 0 olshop (tanpa OCR): kemungkinan salah olshop ---
     const sebabOlshop = [];
@@ -239,7 +249,7 @@ function computeFlags(pkgs, master){
       if(ocrTotal!=="" && num(ocrTotal)!==total){
         flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_HARGA",
           sebab:"total label (OCR) Rp"+num(ocrTotal).toLocaleString("id-ID")+" != total input Rp"+total.toLocaleString("id-ID"),
-          usulan:"revisi harga/ongkir mengikuti label, atau tandai Aman bila label yang keliru"});
+          usulan:"koreksi harga/ongkir mengikuti label di aplikasi kurir/monitoring, atau tandai Aman bila label yang keliru"});
       }
       if(ocrTotal==="" && ocrField(p,["ocrTeks","ocr_teks"])!==""){
         flags.push({resi, p, tanda:"CEK_MANUAL", sebab:"harga tidak terbaca pada label (OCR berjalan, total kosong)",
@@ -256,8 +266,8 @@ function computeFlags(pkgs, master){
     }
     if(sebabOlshop.length){
       flags.push({resi, p, tanda:"KEMUNGKINAN_SALAH_OLSHOP", sebab: sebabOlshop.join("; "),
-        usulan: usulanOlshop ? "revisi olshop menjadi \""+usulanOlshop+"\" bila itu olshop yang benar, atau tandai Aman bila atribusi saat ini sah"
-          : "pilih olshop yang benar dari daftar master pada panel Revisi, atau tandai Aman bila atribusi saat ini sah",
+        usulan: usulanOlshop ? "koreksi olshop menjadi \""+usulanOlshop+"\" di aplikasi kurir/monitoring bila itu olshop yang benar, atau tandai Aman bila atribusi saat ini sah"
+          : "koreksi olshop di aplikasi kurir/monitoring memilih dari daftar master, atau tandai Aman bila atribusi saat ini sah",
         usulanOlshop});
     }
   }
@@ -276,7 +286,7 @@ function fotoBesarUrl(p){
   const u = fotoUrl(p);
   return u.replace("sz=w400", "sz=w1200");
 }
-// --- Penyelesaian audit (Revisi/Aman): fungsi murni ---
+// --- Penyelesaian audit (Aman; REVISI hanya entri log lama): fungsi murni ---
 // Entri selesai: {resi, olshop, tindakan:"AMAN"|"REVISI", alasan, waktu(ISO), terkirim:bool, payload}
 function resiSelesai(doneList){ return new Set((doneList||[]).map(d=>String(d.resi))); }
 function openFlags(flags, doneList){
@@ -330,7 +340,7 @@ function ringkasanPerOlshop(pkgs, flags, doneList){
 const rp = n => "Rp"+num(n).toLocaleString("id-ID");
 let masterOlshop = [];
 let state = { tgl:"", pkgs:[], flags:[], selesai:[], serverSelesai:[], tab:"terbuka", saring:"", terbukaTampil:[] };
-function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":t==="METODE_BEDA"?"b-metode":"b-manual"; }
+function badgeClass(t){ return t==="KEMUNGKINAN_SALAH_HARGA"?"b-harga":t==="KEMUNGKINAN_SALAH_OLSHOP"?"b-olshop":"b-manual"; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function kunciLokal(tgl){ return "auditSelesai_"+tgl; }
 function muatSelesaiLokal(tgl){
@@ -345,7 +355,7 @@ function render(){
   const terbuka = openFlags(state.flags, state.selesai);
   const hitung = {};
   terbuka.forEach(f=>hitung[f.tanda]=(hitung[f.tanda]||0)+1);
-  const jenisTanda = ["KEMUNGKINAN_SALAH_HARGA","KEMUNGKINAN_SALAH_OLSHOP","CEK_MANUAL","METODE_BEDA"];
+  const jenisTanda = ["KEMUNGKINAN_SALAH_HARGA","KEMUNGKINAN_SALAH_OLSHOP","CEK_MANUAL"];
   const chipSaring = (nilai, label, n) => '<button class="chip chip-tombol'+(state.saring===nilai?" aktif":"")+'" onclick="saringTanda(\''+nilai+'\')">'+esc(label)+': <b>'+n+'</b></button>';
   document.getElementById("ringkas").innerHTML =
     '<span class="chip">Paket '+esc(state.tgl)+': <b>'+state.pkgs.length+'</b></span>' +
@@ -356,7 +366,7 @@ function render(){
   const ocrAda = state.pkgs.some(adaOcr);
   document.getElementById("catatanOcr").textContent = ocrAda
     ? "Kolom OCR terdeteksi pada data: tanda patroli OCR (salah olshop / salah harga / harga tidak terbaca) aktif, di samping tanda Tahap 0 (harga dan olshop)."
-    : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI — kemungkinan salah harga (harga/ongkir Rp0, tagihan tidak cocok) dan kemungkinan salah olshop (olshop kosong/tidak terdaftar, nomor HP sama pada olshop berbeda). Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
+    : "Kolom OCR belum ada pada data (integrasi ML Kit di aplikasi kurir sedang berjalan): yang tampil adalah tanda Tahap 0 tanpa AI — kemungkinan salah harga (harga/ongkir Rp0 pada metode CASH — sah bila TF olshop; metode bayar kosong = cek manual; tagihan tidak cocok) dan kemungkinan salah olshop (olshop kosong/tidak terdaftar, nomor HP sama pada olshop berbeda). Tanda OCR aktif otomatis begitu kolom OCR masuk data — tidak ada tanda karangan.";
   document.getElementById("tabNav").innerHTML =
     '<button class="tab'+(state.tab==="terbuka"?" aktif":"")+'" onclick="gantiTab(\'terbuka\')">Tanda Terbuka ('+terbuka.length+')</button>' +
     '<button class="tab'+(state.tab==="selesai"?" aktif":"")+'" onclick="gantiTab(\'selesai\')">Selesai Hari Ini ('+state.selesai.length+')</button>' +
@@ -368,15 +378,6 @@ function render(){
 function gantiTab(t){ state.tab=t; render(); }
 function saringTanda(jenis){ state.saring = jenis; state.tab="terbuka"; render(); }
 
-function opsiOlshop(p, f){
-  const terpilih = (f && f.usulanOlshop) ? f.usulanOlshop : String(p.olshopName||"");
-  let opsi = "";
-  if(!terpilih) opsi += '<option value="" selected>— pilih olshop —</option>';
-  const kini = String(p.olshopName||"").trim();
-  if(kini && !masterOlshop.includes(kini)) opsi += '<option value="'+esc(kini)+'"'+(kini===terpilih?" selected":"")+'>'+esc(kini)+' (input saat ini — tidak terdaftar)</option>';
-  opsi += masterOlshop.map(o=>'<option value="'+esc(o)+'"'+(o===terpilih?" selected":"")+'>'+esc(o)+'</option>').join("");
-  return opsi;
-}
 function renderTerbuka(terbukaSemua){
   const el = document.getElementById("daftar");
   el.classList.remove("lebar");
@@ -384,7 +385,13 @@ function renderTerbuka(terbukaSemua){
   state.terbukaTampil = terbuka;
   if(!terbuka.length){ el.innerHTML = '<div class="empty">'+(state.saring?("Tidak ada tanda "+esc(state.saring)+" terbuka pada tanggal ini."):"Tidak ada tanda terbuka pada tanggal ini. Gerbang audit bersih.")+'</div>'; return; }
   const rpR = n => { const v=num(n); if(v===0) return "0"; if(v>=1000){ const r=v/1000; return (Number.isInteger(r)?r:String(r).replace(".",","))+"rb"; } return String(v); };
-  const angkaNol = n => num(n)===0 ? '<span class="nol">'+rpR(n)+'</span>' : rpR(n);
+  const metodeUp = p => String(p.metodeBayar||"").trim().toUpperCase();
+  const nolSah = p => METODE_TF_OLSHOP.includes(metodeUp(p)) || METODE_SAH_RP0.includes(metodeUp(p));
+  const angkaNol = (p,n) => (num(n)===0 && !nolSah(p)) ? '<span class="nol">'+rpR(n)+'</span>' : rpR(n);
+  const metodePill = p => { const m=metodeUp(p);
+    if(!m) return '<span class="badge b-metode-kosong">METODE KOSONG</span>';
+    if(METODE_TF_OLSHOP.includes(m) || METODE_TRANSFER_KANTOR.includes(m)) return '<span class="badge b-metode-tf">'+esc(m)+'</span>';
+    return '<span class="badge b-metode-cash">'+esc(m)+'</span>'; };
   el.innerHTML = terbuka.map((f,i)=>{
     const p=f.p, fu=fotoUrl(p), fub=fotoBesarUrl(p);
     const ocrTotal=ocrField(p,["ocrTotal","ocr_total","ocrTotalTagihan"]);
@@ -395,15 +402,14 @@ function renderTerbuka(terbukaSemua){
     const hpNorm = normHp(p.customerPhone);
     const hpTampil = hpNorm.length>=9 ? esc(hpNorm) : '<span class="buruk">'+esc(hpNorm||"(kosong)")+'</span>';
     return '<section class="card"><h2>'+esc(f.resi)+' <span class="badge '+badgeClass(f.tanda)+'">'+esc(f.tanda)+'</span></h2>'+
-      '<div class="sub">'+esc(p.olshopName||"(tanpa olshop)")+' · '+esc(p.status||"")+' · '+esc(p.metodeBayar||"metode kosong")+'</div>'+
+      '<div class="sub">'+esc(p.olshopName||"(tanpa olshop)")+' · '+esc(p.status||"")+' '+metodePill(p)+'</div>'+
       '<div class="row"><div class="foto'+(fu?" klik":"")+'"'+(fu?' onclick="bukaFoto(\''+esc(fub)+'\',\''+esc(f.resi)+'\')" title="Ketuk untuk memperbesar"':"")+'>'+(fu?'<img src="'+esc(fu)+'" alt="Foto label '+esc(f.resi)+'" loading="lazy" onerror="this.parentNode.textContent=&quot;BELUM ADA FOTO&quot;">':"BELUM ADA FOTO")+'</div>'+
       '<div class="info">'+
-      '<div class="angka">Harga '+angkaNol(p.hargaPaket)+' · Ongkir '+angkaNol(p.ongkirDasar)+' · Vol '+rpR(p.tambahanOngkir)+' · Total '+angkaNol(p.totalTagihan)+'</div>'+
+      '<div class="angka">Harga '+angkaNol(p,p.hargaPaket)+' · Ongkir '+angkaNol(p,p.ongkirDasar)+' · Vol '+rpR(p.tambahanOngkir)+' · Total '+angkaNol(p,p.totalTagihan)+'</div>'+
       '<div class="hpbaris">HP '+hpTampil+'</div>'+
       '<div class="sebab"><b>Sebab:</b> '+esc(f.sebab)+'</div>'+
       '</div></div>'+
       '<div class="tombol-utama"><button class="btn-ghost" onclick="bukaRincian('+i+')" id="btnrinc'+i+'">Rincian</button>'+
-      '<button class="btn-or" onclick="bukaPanel('+i+')">Revisi</button>'+
       '<button class="btn-aman" onclick="kirimAman('+i+')">Aman</button></div>'+
       '<div class="rincian" id="rinc'+i+'">'+
       '<table><tr><th>Field</th><th>Input aplikasi</th><th>Hasil baca OCR</th></tr>'+
@@ -411,35 +417,17 @@ function renderTerbuka(terbukaSemua){
       '<tr><td>Ongkir dasar</td><td>'+rp(p.ongkirDasar)+'</td><td>'+ocrSel(ocrField(p,["ocrOngkir","ocr_ongkir"]))+'</td></tr>'+
       '<tr><td>Volume (tambahan ongkir)</td><td>'+rp(p.tambahanOngkir)+'</td><td>'+ocrSel(ocrVolume===""?"":rp(ocrVolume))+'</td></tr>'+
       '<tr><td>Total tagihan</td><td>'+rp(p.totalTagihan)+'</td><td>'+ocrSel(ocrTotal===""?"":rp(ocrTotal))+'</td></tr>'+
+      '<tr><td>Metode bayar</td><td>'+(metodeUp(p)?esc(metodeUp(p)):'(kosong)')+'</td><td>'+ocrSel(ocrField(p,["ocrNoncod","ocr_noncod","ocrMetode","ocr_metode"]))+'</td></tr>'+
       '<tr><td>Pengirim/olshop</td><td>'+esc(p.olshopName||"")+'</td><td>'+ocrSel(ocrPengirim)+'</td></tr>'+
       '<tr><td>No. HP</td><td>'+esc(p.customerPhone||"")+'</td><td>'+ocrSel(ocrHp)+'</td></tr></table>'+
-      '<div class="usulan"><b>Usulan revisi:</b> '+esc(f.usulan)+'</div></div>'+
-      '<div class="rev" id="rev'+i+'">'+
-        '<div class="grid3">'+
-        '<div><label>Harga barang (Rp)</label><input type="number" id="rh'+i+'" value="'+num(p.hargaPaket)+'" oninput="pratinjauTotal('+i+')"></div>'+
-        '<div><label>Ongkir dasar (Rp)</label><input type="number" id="ro'+i+'" value="'+num(p.ongkirDasar)+'" oninput="pratinjauTotal('+i+')"></div>'+
-        '<div><label>Volume (Rp)</label><input type="number" id="rt'+i+'" value="'+num(p.tambahanOngkir)+'" oninput="pratinjauTotal('+i+')"></div>'+
-        '</div>'+
-        '<label>Olshop</label><select id="rol'+i+'">'+opsiOlshop(p, f)+'</select>'+
-        (f.usulanOlshop && f.usulanOlshop!==p.olshopName ? '<div class="usulan-olshop">Usulan kemiripan terdekat: '+esc(f.usulanOlshop)+' (sudah terpilih — periksa sebelum simpan)</div>' : "")+
-        '<div class="totalpratinjau" id="rtot'+i+'">Total tagihan: '+rp(num(p.hargaPaket)+num(p.ongkirDasar)+num(p.tambahanOngkir))+'</div>'+
-        '<div class="galat" id="rgalat'+i+'"></div>'+
-        '<div class="aksi"><button class="btn-or" onclick="kirimRevisi('+i+')">Simpan Revisi</button></div>'+
-        '<div id="hasil'+i+'" style="margin-top:10px"></div>'+
-      '</div></section>';
+      '<div class="usulan"><b>Usulan:</b> '+esc(f.usulan)+'</div></div>'+
+      '</section>';
   }).join("");
 }
 function bukaRincian(i){
   const r=document.getElementById("rinc"+i), b=document.getElementById("btnrinc"+i);
   const buka = r.classList.toggle("open");
   if(b) b.textContent = buka ? "Tutup Rincian" : "Rincian";
-}
-function bukaPanel(i){
-  document.getElementById("rev"+i).classList.toggle("open");
-}
-function pratinjauTotal(i){
-  const t = num(document.getElementById("rh"+i).value)+num(document.getElementById("ro"+i).value)+num(document.getElementById("rt"+i).value);
-  document.getElementById("rtot"+i).textContent = "Total tagihan: "+rp(t);
 }
 function bukaFoto(url, resi){
   const penampil = document.getElementById("penampilFoto");
@@ -456,14 +444,14 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") tutupFoto(); });
 function renderSelesai(){
   const el = document.getElementById("daftar");
   el.classList.add("lebar");
-  if(!state.selesai.length){ el.innerHTML = '<div class="empty">Belum ada paket yang diselesaikan (Revisi/Aman) pada tanggal ini.</div>'; return; }
+  if(!state.selesai.length){ el.innerHTML = '<div class="empty">Belum ada paket yang ditandai Aman pada tanggal ini.</div>'; return; }
   const urut = [...state.selesai].sort((a,b)=>String(b.waktu||"").localeCompare(String(a.waktu||"")));
   el.innerHTML = urut.map(d=>{
     const badge = d.tindakan==="AMAN" ? '<span class="badge b-aman">AMAN</span>' : '<span class="badge b-revisi">REVISI</span>';
     const lokal = d.terkirim ? "" : ' <span class="badge b-lokal">tersimpan lokal, menunggu endpoint revisi</span>';
-    const payload = (!d.terkirim && d.payload) ? '<div class="mono">Payload yang akan dikirim:<br>'+esc(JSON.stringify(d.payload))+'</div>' : "";
+    const payload = (!d.terkirim && d.payload && d.tindakan==="AMAN") ? '<div class="mono">Payload Aman yang akan dikirim:<br>'+esc(JSON.stringify(d.payload))+'</div>' : "";
     const aksi = d.terkirim ? "" :
-      '<div class="tombol-utama">'+(REVISI_ENDPOINT?'<button class="btn-or btn-kecil" onclick="kirimUlang(\''+esc(d.resi)+'\')">Kirim Sekarang</button>':"")+
+      '<div class="tombol-utama">'+((REVISI_ENDPOINT && d.tindakan==="AMAN")?'<button class="btn-or btn-kecil" onclick="kirimUlang(\''+esc(d.resi)+'\')">Kirim Sekarang</button>':"")+
       '<button class="btn-ghost btn-kecil" onclick="urungkan(\''+esc(d.resi)+'\')">Urungkan</button></div>';
     return '<section class="card"><h2>'+esc(d.resi)+' '+badge+lokal+'</h2>'+
       '<div class="sub">'+esc(d.olshop||"(tanpa olshop)")+'</div>'+
@@ -481,7 +469,7 @@ function renderRingkasan(){
   el.innerHTML = '<div class="tabel-ringkasan"><table><tr><th>Olshop</th><th class="angka">Paket hari ini</th><th class="angka">Bertanda</th><th class="angka">Direvisi</th><th class="angka">Aman</th><th class="angka">Masih terbuka</th></tr>'+
     rows.map(r=>'<tr><td>'+esc(r.olshop)+'</td><td class="angka">'+r.paket+'</td><td class="angka">'+r.bertanda+'</td><td class="angka">'+r.direvisi+'</td><td class="angka">'+r.aman+'</td><td class="angka">'+r.terbuka+'</td></tr>').join("")+
     '<tr class="total"><td>Total</td><td class="angka">'+tot.paket+'</td><td class="angka">'+tot.bertanda+'</td><td class="angka">'+tot.direvisi+'</td><td class="angka">'+tot.aman+'</td><td class="angka">'+tot.terbuka+'</td></tr></table>'+
-    '<p style="font-size:12.5px;color:var(--mut)">Bertanda dihitung per resi (satu resi bisa punya lebih dari satu tanda). Paket yang ditandai Aman/Revisi berpindah dari kolom Masih terbuka ke kolom Aman/Direvisi.</p></div>';
+    '<p style="font-size:12.5px;color:var(--mut)">Bertanda dihitung per resi (satu resi bisa punya lebih dari satu tanda). Paket yang ditandai Aman berpindah dari kolom Masih terbuka ke kolom Aman; kolom Direvisi hanya memuat revisi lama dari log. Koreksi data dilakukan di aplikasi kurir/monitoring — tanda gugur sendiri saat data terkoreksi.</p></div>';
 }
 
 async function kirimPayload(payload){
@@ -521,24 +509,9 @@ function selesaiDanRender(entry){
   const lokal = catatSelesai(muatSelesaiLokal(state.tgl), entry);
   simpanSelesaiLokal(state.tgl, lokal);
   state.selesai = gabungSelesai(lokal, state.serverSelesai);
-  document.getElementById("statusMuat").textContent = entry.resi+" "+(entry.tindakan==="AMAN"?"ditandai Aman":"direvisi")+
-    (entry.terkirim?" — tersimpan di server.":" — tersimpan lokal, menunggu endpoint revisi.");
+  document.getElementById("statusMuat").textContent = entry.resi+" ditandai Aman"+
+    (entry.terkirim?" — tersimpan di server.":" — tersimpan lokal, menunggu endpoint.");
   render();
-}
-
-async function kirimRevisi(i){
-  const f = (state.terbukaTampil||[])[i]; if(!f) return;
-  const p = f.p;
-  const baru = { hargaPaket: num(document.getElementById("rh"+i).value), ongkirDasar: num(document.getElementById("ro"+i).value),
-    tambahanOngkir: num(document.getElementById("rt"+i).value), olshopName: document.getElementById("rol"+i).value };
-  if(!String(baru.olshopName||"").trim()){ document.getElementById("rgalat"+i).textContent = "Pilih olshop dulu dari daftar master."; return; }
-  document.getElementById("rgalat"+i).textContent = "";
-  const alasan = "Revisi nilai: harga "+rp(p.hargaPaket)+"→"+rp(baru.hargaPaket)+", ongkir "+rp(p.ongkirDasar)+"→"+rp(baru.ongkirDasar)+", volume "+rp(p.tambahanOngkir)+"→"+rp(baru.tambahanOngkir)+
-    (baru.olshopName!==p.olshopName?", olshop "+(p.olshopName||"")+"→"+baru.olshopName:"");
-  const payload = { action:"revisiPaket", packageId: f.resi, tandaiBenar: false, ...baru, alasan };
-  const hasil = await kirimPayload(payload);
-  selesaiDanRender({ resi:f.resi, olshop:baru.olshopName, tindakan:"REVISI", alasan,
-    waktu:new Date().toISOString(), terkirim:hasil.terkirim, payload: hasil.terkirim?null:payload });
 }
 
 async function kirimAman(i){
