@@ -480,57 +480,79 @@ function cocokCariRing(p, q){
   return false;
 }
 function kunciManual(tanggal, olshop){ return tanggal+"|"+String(olshop||"").trim().toLowerCase(); }
-function hitungRingkasan(pkgs, manual, rentang){
+function tglNamaRing(p){
+  const m = String(p.customerName||"").match(/(\d{1,2})\/(\d{1,2})(?!\/\d)/);
+  if(!m) return "";
+  const d = +m[1], mo = +m[2];
+  if(d<1||d>31||mo<1||mo>12) return "";
+  const nd = normDate(p);
+  const th = nd ? nd.slice(0,4) : String(new Date().getFullYear());
+  const t = th+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+  return (nd && t>nd) ? "" : t;
+}
+function masukPertamaRing(p, pertama){
+  // Tanggal paket pertama masuk sistem. Sistem menulis ulang
+  // dateString/tanggalMulai paket terbuka ke hari pemrosesan, jadi tanggal
+  // masuk pertama direkonstruksi: tanggal pada nama penerima (ditulis saat
+  // paket diterima), registri server PaketPertama, lalu dateString.
+  // Kandidat paling awal yang sah menang.
+  const nd = normDate(p);
+  const kandidat = [];
+  const tn = tglNamaRing(p); if(tn) kandidat.push(tn);
+  const reg = pertama && pertama[String(p.packageId||p.idPaket||"")]; if(reg) kandidat.push(reg);
+  if(nd) kandidat.push(nd);
+  if(!kandidat.length) return "";
+  kandidat.sort();
+  return kandidat[0];
+}
+function hitungRingkasan(pkgs, manual, rentang, pertama){
   const awal = rentang.awal||"", akhir = rentang.akhir||"";
   const dalam = t => (!awal || t>=awal) && (!akhir || t<=akhir);
-  const sebelum = t => awal ? t<awal : false;
   const per = new Map();
   const baris = o => {
     const k = String(o||"Tanpa Nama").trim().toLowerCase();
-    if(!per.has(k)) per.set(k, { olshop:String(o||"Tanpa Nama").trim()||"Tanpa Nama", bawaan:0, dataRentang:0,
-      pendingBawaan:0, pendingRentang:0, sukses:0, cancel:0, siap:0, manual:0, manualAda:false,
-      daftarPending:[], daftarBawaan:[] });
+    if(!per.has(k)) per.set(k, { olshop:String(o||"Tanpa Nama").trim()||"Tanpa Nama",
+      pendingOto:0, baruOto:0, pendingNow:0, sukses:0, cancel:0,
+      masukManual:null, pendingManual:null });
     return per.get(k);
   };
   for(const p of (pkgs||[])){
-    const t = normDate(p); if(!t) continue;
-    const s = statusNormRing(p);
-    if(sebelum(t) && !terbukaRing(p)) continue;
-    if(!sebelum(t) && !dalam(t)) continue;
+    const mp = masukPertamaRing(p, pertama);
+    if(!mp) continue;
+    const nd = normDate(p);
     const r = baris(p.olshopName);
-    if(sebelum(t)){
-      r.bawaan++; r.daftarBawaan.push(p); if(s==="PENDING") r.pendingBawaan++;
-    } else if(dalam(t)){
-      r.dataRentang++;
-      if(s==="PENDING"){ r.pendingRentang++; r.daftarPending.push(p); }
-      else if(s==="SUKSES") r.sukses++;
-      else if(s==="CANCEL") r.cancel++;
-      else if(s==="SIAP ANTAR") r.siap++;
+    if(dalam(mp)) r.baruOto++;
+    else if((!awal || mp<awal) && (terbukaRing(p) || dalam(nd))) r.pendingOto++;
+    if(terbukaRing(p) && (!akhir || mp<=akhir)) r.pendingNow++;
+    if(dalam(nd)){
+      const st = statusNormRing(p);
+      if(st==="SUKSES") r.sukses++;
+      else if(st==="CANCEL") r.cancel++;
     }
   }
   for(const m of (manual||[])){
     if(!dalam(m.tanggal)) continue;
     const r = baris(m.olshop);
-    r.manual += num(m.jumlah); r.manualAda = true;
+    if(m.jumlah!=null) r.masukManual = (r.masukManual||0) + num(m.jumlah);
+    if(m.pending!=null) r.pendingManual = (r.pendingManual||0) + num(m.pending);
   }
   const hasil = [...per.values()].map(r=>{
-    const total = r.bawaan + r.dataRentang;
-    const pendingTotal = r.pendingBawaan + r.pendingRentang;
-    const selisih = r.manualAda ? (r.manual + r.bawaan) - total : null;
-    return Object.assign({}, r, { total, pendingTotal, selisih,
-      statusCocok: !r.manualAda ? "BELUM" : (selisih===0 ? "COCOK" : "SELISIH") });
+    const totalSistem = r.pendingOto + r.baruOto;
+    const manualAda = r.masukManual!=null && r.pendingManual!=null;
+    const totalManual = manualAda ? r.pendingManual + r.masukManual : null;
+    return Object.assign({}, r, { totalSistem, totalManual, manualAda });
   });
-  hasil.sort((a,b)=> b.total-a.total || a.olshop.localeCompare(b.olshop));
+  hasil.sort((a,b)=> b.totalSistem-a.totalSistem || a.olshop.localeCompare(b.olshop));
   return hasil;
 }
-function daftarPendingOlshop(pkgs, olshop, rentang){
+function daftarPendingOlshop(pkgs, olshop, rentang, pertama){
   const k = String(olshop||"").trim().toLowerCase();
   const akhir = rentang.akhir||"";
   return (pkgs||[]).filter(p =>
     String(p.olshopName||"").trim().toLowerCase()===k &&
     statusNormRing(p)==="PENDING" &&
-    (!akhir || normDate(p)<=akhir)
-  ).sort((a,b)=> normDate(a).localeCompare(normDate(b)) || String(a.packageId).localeCompare(String(b.packageId)));
+    (!akhir || masukPertamaRing(p, pertama)<=akhir)
+  ).sort((a,b)=> masukPertamaRing(a, pertama).localeCompare(masukPertamaRing(b, pertama)) || String(a.packageId).localeCompare(String(b.packageId)));
 }
 
 // === LOGIKA TANDA SELESAI ===
@@ -538,7 +560,7 @@ function daftarPendingOlshop(pkgs, olshop, rentang){
 const rp = n => "Rp"+num(n).toLocaleString("id-ID");
 let masterOlshop = [];
 let state = { tgl:"", pkgs:[], pkgsAll:[], kurirMap:{}, flags:[], selesai:[], serverSelesai:[], tab:"terbuka", saring:"", terbukaTampil:[], gagalAman:{},
-  ring:{ manual:[], revisi:[], simpanTerpasang:null, rentang:{awal:"",akhir:""}, terbuka:null, menyimpanManual:{}, gagalManual:{}, siap:false } };
+  ring:{ manual:[], revisi:[], pertama:{}, versiServer:1, simpanTerpasang:null, rentang:{awal:"",akhir:""}, terbuka:null, menyimpanManual:{}, gagalManual:{}, siap:false } };
 // Antrean penulisan Aman: berurutan agar klik beruntun tidak saling menimpa.
 let antreAman = Promise.resolve();
 let amanPending = 0;
@@ -728,90 +750,116 @@ function renderRingkasan(){
     w.style.display="block";
     w.innerHTML = "<b>Penyimpanan paket masuk manual belum terpasang.</b> Ringkasan dan rekonsiliasi berjalan dari data paket; kolom Paket Masuk baru bisa diisi sesudah fungsi Apps Script <span class=\"mono\">paket-masuk.gs</span> dipasang — langkahnya di <a href=\"PASANG-PAKET-MASUK.md\" style=\"color:#fbbf24\">PASANG-PAKET-MASUK.md</a>. Sampai terverifikasi, halaman ini tidak mengklaim angka apa pun tersimpan.";
   } else w.style.display="none";
-  const rows = hitungRingkasan(state.pkgsAll, R.manual, R.rentang);
+  const rows = hitungRingkasan(state.pkgsAll, R.manual, R.rentang, R.pertama);
   const tabel = document.getElementById("ringTabel");
   const labelRentang = (!R.rentang.awal && !R.rentang.akhir) ? "semua tanggal"
     : (R.rentang.awal===R.rentang.akhir ? tglIndoRing(R.rentang.awal)
     : tglIndoRing(R.rentang.awal||"…")+" – "+tglIndoRing(R.rentang.akhir||"…"));
   if(!rows.length){ tabel.innerHTML = '<h2>Ringkasan per Olshop</h2><p class="sub">Tidak ada data pada rentang '+esc(labelRentang)+'.</p>'; return; }
-  const tot = rows.reduce((a,r)=>({manual:a.manual+(r.manualAda?r.manual:0), bawaan:a.bawaan+r.bawaan, data:a.data+r.dataRentang,
-    total:a.total+r.total, pending:a.pending+r.pendingTotal, sukses:a.sukses+r.sukses, cancel:a.cancel+r.cancel}),
-    {manual:0,bawaan:0,data:0,total:0,pending:0,sukses:0,cancel:0});
+  const tandaPerOlshop = tandaAuditPerOlshop();
+  const selisihTeks = n => (n>0?"+":"")+n;
+  const ketUntuk = r => {
+    if(!r.manualAda) return '<span class="badge b-belum">BELUM DIINPUT</span>';
+    const dP = r.pendingManual - r.pendingOto, dB = r.masukManual - r.baruOto, dT = r.totalManual - r.totalSistem;
+    const audit = tandaPerOlshop[String(r.olshop).trim().toLowerCase()]||0;
+    if(dT===0 && dP===0 && dB===0)
+      return audit===0 ? '<span class="badge b-cocok">✓ COCOK</span>'
+        : '<span class="badge b-cocok">COCOK</span> <span class="badge b-pending">'+audit+' tanda audit</span>';
+    if(dT===0) return '<span class="badge b-selisih">TOTAL COCOK, KOMPONEN SELISIH</span><div class="sub">Pending '+selisihTeks(dP)+' · Baru '+selisihTeks(dB)+'</div>';
+    return '<span class="badge b-selisih">SELISIH '+selisihTeks(dT)+'</span><div class="sub">Pending '+selisihTeks(dP)+' · Baru '+selisihTeks(dB)+'</div>';
+  };
+  const pasangan = (manual, oto) => '<b>'+(manual==null?"—":manual)+'</b> <span style="color:#94a3b8">· '+oto+'</span>';
+  const tot = rows.reduce((a,r)=>({pM:a.pM+(r.pendingManual||0), pO:a.pO+r.pendingOto, bM:a.bM+(r.masukManual||0), bO:a.bO+r.baruOto,
+    tM:a.tM+(r.totalManual||0), tS:a.tS+r.totalSistem}), {pM:0,pO:0,bM:0,bO:0,tM:0,tS:0});
   let h = '<h2>Ringkasan per Olshop — '+esc(labelRentang)+'</h2>'
-    + '<p class="sub">Klik baris olshop untuk melihat tabel paket pending dan input paket masuk manual. Kolom Paket Masuk diisi admin dari hitungan fisik paket yang diterima dari olshop.</p>'
-    + '<table><tr><th>Olshop</th><th class="angka">Paket Masuk<br>(manual)</th><th class="angka">Pending<br>Bawaan</th><th class="angka">Paket Data<br>(rentang)</th><th class="angka">Total<br>Paket</th><th class="angka">Pending</th><th class="angka">Sukses</th><th class="angka">Cancel</th><th>Rekonsiliasi</th></tr>';
+    + '<p class="sub">Dua pasang angka per olshop: <b>manual</b> (hitungan fisik admin, bisa direvisi) dan <b>otomatis</b> (sistem). Pending Otomatis = paket masuk sebelum tanggal ini yang terproses pada rentang ini; Paket Masuk Otomatis = paket yang pertama masuk pada rentang ini. Klik baris olshop untuk tabel pending dan input manual.</p>'
+    + '<table><tr><th>Olshop</th><th class="angka">PENDING<br>manual · otomatis</th><th class="angka">BARU (Paket Masuk)<br>manual · otomatis</th><th class="angka">TOTAL<br>manual · sistem</th><th>KET</th></tr>';
   for(const r of rows){
-    const rek = r.statusCocok==="COCOK" ? '<span class="badge b-cocok">COCOK</span>'
-      : r.statusCocok==="SELISIH" ? '<span class="badge b-selisih">SELISIH '+(r.selisih>0?"+":"")+r.selisih+'</span>'
-      : '<span class="badge b-belum">BELUM DIINPUT</span>';
     const terbukaKelas = R.terbuka===r.olshop ? " terbuka" : "";
     h += '<tr class="olshop'+terbukaKelas+'" onclick="bukaOlshopRing(\''+esc(r.olshop).replace(/'/g,"\\'")+'\')">'
-      + '<td><b>'+esc(r.olshop)+'</b></td>'
-      + '<td class="angka">'+(r.manualAda?r.manual:"—")+'</td>'
-      + '<td class="angka">'+r.bawaan+'</td>'
-      + '<td class="angka">'+r.dataRentang+'</td>'
-      + '<td class="angka"><b>'+r.total+'</b></td>'
-      + '<td class="angka"><span class="klik-pending">'+r.pendingTotal+'</span></td>'
-      + '<td class="angka">'+r.sukses+'</td>'
-      + '<td class="angka">'+r.cancel+'</td>'
-      + '<td>'+rek+'</td></tr>';
+      + '<td><b>'+esc(r.olshop)+'</b><div class="sub">pending kini '+r.pendingNow+' · sukses '+r.sukses+' · cancel '+r.cancel+'</div></td>'
+      + '<td class="angka">'+pasangan(r.pendingManual, r.pendingOto)+'</td>'
+      + '<td class="angka">'+pasangan(r.masukManual, r.baruOto)+'</td>'
+      + '<td class="angka">'+pasangan(r.totalManual, r.totalSistem)+'</td>'
+      + '<td>'+ketUntuk(r)+'</td></tr>';
     if(R.terbuka===r.olshop) h += rincianOlshopRing(r);
   }
-  h += '<tr class="total"><td>Total ('+rows.length+' olshop)</td><td class="angka">'+tot.manual+'</td><td class="angka">'+tot.bawaan+'</td><td class="angka">'+tot.data+'</td><td class="angka">'+tot.total+'</td><td class="angka">'+tot.pending+'</td><td class="angka">'+tot.sukses+'</td><td class="angka">'+tot.cancel+'</td><td></td></tr></table>';
+  h += '<tr class="total"><td>Total ('+rows.length+' olshop)</td><td class="angka">'+pasangan(tot.pM, tot.pO)+'</td><td class="angka">'+pasangan(tot.bM, tot.bO)+'</td><td class="angka">'+pasangan(tot.tM, tot.tS)+'</td><td></td></tr></table>';
   tabel.innerHTML = h;
+}
+function tandaAuditPerOlshop(){
+  // Tanda audit terbuka per olshop pada rentang Ringkasan (untuk KET centang penuh).
+  const R = state.ring;
+  const dalam = t => (!R.rentang.awal || t>=R.rentang.awal) && (!R.rentang.akhir || t<=R.rentang.akhir);
+  const pkgs = state.pkgsAll.filter(p=>dalam(normDate(p)));
+  const flags = openFlags(computeFlags(pkgs, masterOlshop), state.selesai);
+  const out = {};
+  for(const f of flags){ const k = String(f.p.olshopName||"").trim().toLowerCase(); out[k]=(out[k]||0)+1; }
+  return out;
 }
 function rincianOlshopRing(r){
   const R = state.ring;
-  const pend = daftarPendingOlshop(state.pkgsAll, r.olshop, R.rentang);
+  const pend = daftarPendingOlshop(state.pkgsAll, r.olshop, R.rentang, R.pertama);
   const tglInput = R.rentang.akhir || hariIniWIT();
   const m = manualUntuk(r.olshop, tglInput);
   const rev = riwayatRevisi(r.olshop);
-  let h = '<tr class="rincian-ring open"><td colspan="9">'
+  let h = '<tr class="rincian-ring open"><td colspan="5">'
     + '<h4>Paket Pending — '+esc(r.olshop)+' ('+pend.length+')</h4>'
-    + '<p class="sub">Termasuk pending bawaan hari sebelumnya yang masih terbuka (berlabel PENDING BAWAAN beserta tanggal asalnya). Pending hari ini otomatis menjadi bawaan besok.</p>';
+    + '<p class="sub">Berlabel PENDING BAWAAN bila paket pertama masuk sebelum rentang ini. Kolom Masuk = tanggal paket pertama masuk sistem (rekonstruksi: tanggal pada nama penerima / registri server).</p>';
   if(pend.length){
-    h += '<table><tr><th>Resi</th><th>Penerima</th><th>HP</th><th>Alamat</th><th class="angka">Total</th><th>Status</th><th>Kurir</th><th>Tanggal Masuk</th></tr>';
+    h += '<table><tr><th>Resi</th><th>Penerima</th><th>HP</th><th>Alamat</th><th class="angka">Total</th><th>Status</th><th>Kurir</th><th>Masuk</th></tr>';
     for(const p of pend){
-      const t = normDate(p);
-      const bawaan = R.rentang.awal && t<R.rentang.awal;
-      h += '<tr><td class="mono">'+esc(p.packageId||p.idPaket)+'</td><td>'+esc(p.customerName)+'</td><td>'+esc(p.customerPhone)+'</td><td>'+esc(p.address)+'</td><td class="angka">'+rp(totalTagihanRing(p))+'</td><td>'+badgeStatusRing(p)+(bawaan?' <span class="badge b-pending">PENDING BAWAAN</span>':'')+'</td><td>'+esc(namaKurirRing(p))+'</td><td>'+esc(tglIndoRing(t))+'</td></tr>';
+      const mp = masukPertamaRing(p, R.pertama);
+      const bawaan = R.rentang.awal && mp<R.rentang.awal;
+      h += '<tr><td class="mono">'+esc(p.packageId||p.idPaket)+'</td><td>'+esc(p.customerName)+'</td><td>'+esc(p.customerPhone)+'</td><td>'+esc(p.address)+'</td><td class="angka">'+rp(totalTagihanRing(p))+'</td><td>'+badgeStatusRing(p)+(bawaan?' <span class="badge b-pending">PENDING BAWAAN</span>':'')+'</td><td>'+esc(namaKurirRing(p))+'</td><td>'+esc(tglIndoRing(mp))+'</td></tr>';
     }
     h += '</table>';
   } else h += '<p class="sub">Tidak ada paket pending.</p>';
-  h += '<h4 style="margin-top:12px">Input Paket Masuk Manual — '+esc(r.olshop)+'</h4>';
+  h += '<h4 style="margin-top:12px">Input Manual — '+esc(r.olshop)+'</h4>';
   if(R.simpanTerpasang===false){
     h += '<p class="sub" style="color:#92400e"><b>Penyimpanan manual belum terpasang.</b> Angka belum bisa disimpan lintas perangkat sampai fungsi Apps Script PaketMasuk dipasang (lihat PASANG-PAKET-MASUK.md). Input di bawah hanya pratinjau alur dan TIDAK tersimpan.</p>';
   }
-  const kunciForm = kunciManual(tglInput, r.olshop);
-  const sedangSimpan = !!R.menyimpanManual[kunciForm];
-  const gagalForm = R.gagalManual[kunciForm];
-  const modeEdit = !m || R.editKunci===kunciForm || !!gagalForm;
-  h += '<div class="form-masuk">'
-    + '<div class="kolom"><label>Tanggal</label><input type="date" id="fmTanggal" value="'+esc(tglInput)+'"'+(modeEdit?"":" disabled")+'></div>'
-    + '<div class="kolom"><label>Jumlah paket masuk (fisik)</label><input type="number" id="fmJumlah" min="0" step="1" value="'+(gagalForm?num(gagalForm.jumlah):(m?num(m.jumlah):""))+'" placeholder="0"'+(modeEdit?"":" disabled")+'></div>'
-    + '<div class="kolom"><label>Diinput oleh</label><select id="fmOleh"'+(modeEdit?"":" disabled")+'><option>Nathan</option><option>Boss</option><option>Admin</option></select></div>'
-    + (!m ? '<button class="btn-hijau" onclick="simpanManualRing(false)"'+(sedangSimpan?" disabled":"")+'>Submit</button>'
-      : modeEdit ? '<button class="btn-biru" onclick="simpanManualRing(true)"'+(sedangSimpan?" disabled":"")+'>Simpan Revisi</button>'
-        + '<button class="btn-ghost" onclick="batalEditRing()"'+(sedangSimpan?" disabled":"")+'>Batal</button>'
-      : '<button class="btn-biru" onclick="mulaiEditRing(\''+esc(kunciForm)+'\')">Revisi</button>')
-    + (sedangSimpan ? '<span class="sub">menyimpan…</span>' : "")
-    + '</div>';
-  if(gagalForm) h += '<p class="sub" style="color:#881337"><b>Gagal tersimpan — coba lagi.</b> Nilai dikembalikan ke sebelumnya. ('+esc(gagalForm.pesan)+')</p>';
-  if(m) h += '<p class="sub">Tersimpan: <b>'+num(m.jumlah)+'</b> paket pada '+esc(tglIndoRing(m.tanggal))+' oleh '+esc(m.diinputOleh||"-")+' ('+esc(String(m.waktu||"").slice(0,16).replace("T"," "))+' WIT).'+(modeEdit?" Ubah angka lalu tekan Simpan Revisi; Batal membatalkan perubahan.":" Klik tombol <b>Revisi</b> untuk mengubah angka ini.")+'</p>';
+  h += bidangManualRing(r, m, tglInput, "pending", "Pending Manual (paket lama yang masih pending, hitungan fisik)", r.pendingOto);
+  h += bidangManualRing(r, m, tglInput, "masuk", "Paket Masuk Manual (paket baru diterima dari olshop, hitungan fisik)", r.baruOto);
   if(rev.length){
     h += '<div class="riwayat"><b>Riwayat revisi</b>';
     for(const x of rev.slice().reverse()){
-      h += '<div>'+esc(tglIndoRing(x.tanggal))+': '+num(x.nilaiLama)+' → <b>'+num(x.nilaiBaru)+'</b> oleh '+esc(x.oleh||"-")+' · '+esc(String(x.waktu||"").slice(0,16).replace("T"," "))+' WIT</div>';
+      h += '<div>'+esc(tglIndoRing(x.tanggal))+' · '+(x.field==="pending"?"Pending":"Paket Masuk")+': '+num(x.nilaiLama)+' → <b>'+num(x.nilaiBaru)+'</b> oleh '+esc(x.oleh||"-")+' · '+esc(String(x.waktu||"").slice(0,16).replace("T"," "))+' WIT</div>';
     }
     h += '</div>';
   }
   h += '<div class="galat" id="fmGalat"></div><div class="sukses-msg" id="fmSukses"></div>';
   return h+'</td></tr>';
 }
-function mulaiEditRing(kunci){
+function bidangManualRing(r, m, tglInput, field, label, nilaiOto){
+  const R = state.ring;
+  const kunci = kunciManual(tglInput, r.olshop)+"|"+field;
+  const nilai = m ? (field==="pending" ? m.pending : m.jumlah) : null;
+  const olehTersimpan = m ? (field==="pending" ? m.pendingOleh : m.diinputOleh) : "";
+  const waktuTersimpan = m ? (field==="pending" ? m.pendingWaktu : m.waktu) : "";
+  const sedangSimpan = !!R.menyimpanManual[kunci];
+  const gagalForm = R.gagalManual[kunci];
+  const modeEdit = nilai==null || R.editKunci===kunci || !!gagalForm;
+  const idInput = field==="pending" ? "fmPending" : "fmJumlah";
+  let h = '<div class="form-masuk">'
+    + '<div class="kolom"><label>Tanggal</label><input type="date" id="fmTanggal'+field+'" value="'+esc(tglInput)+'"'+(modeEdit?"":" disabled")+'></div>'
+    + '<div class="kolom"><label>'+esc(label)+'</label><input type="number" id="'+idInput+'" min="0" step="1" value="'+(gagalForm?num(gagalForm.jumlah):(nilai!=null?num(nilai):""))+'" placeholder="0"'+(modeEdit?"":" disabled")+'></div>'
+    + '<div class="kolom"><label>Diinput oleh</label><select id="fmOleh'+field+'"'+(modeEdit?"":" disabled")+'><option>Nathan</option><option>Boss</option><option>Admin</option></select></div>'
+    + (nilai==null ? '<button class="btn-hijau" onclick="simpanManualRing(\''+field+'\')"'+(sedangSimpan?" disabled":"")+'>Submit</button>'
+      : modeEdit ? '<button class="btn-biru" onclick="simpanManualRing(\''+field+'\')"'+(sedangSimpan?" disabled":"")+'>Simpan Revisi</button>'
+        + '<button class="btn-ghost" onclick="batalEditRing()"'+(sedangSimpan?" disabled":"")+'>Batal</button>'
+      : '<button class="btn-biru" onclick="mulaiEditRing(\''+esc(kunci)+'\',\''+idInput+'\')">Revisi</button>')
+    + (sedangSimpan ? '<span class="sub">menyimpan…</span>' : "")
+    + '<span class="sub">otomatis: <b>'+nilaiOto+'</b></span>'
+    + '</div>';
+  if(gagalForm) h += '<p class="sub" style="color:#881337"><b>Gagal tersimpan — coba lagi.</b> Nilai dikembalikan ke sebelumnya. ('+esc(gagalForm.pesan)+')</p>';
+  if(nilai!=null) h += '<p class="sub">Tersimpan: <b>'+num(nilai)+'</b> pada '+esc(tglIndoRing(tglInput))+' oleh '+esc(olehTersimpan||"-")+' ('+esc(String(waktuTersimpan||"").slice(0,16).replace("T"," "))+' WIT).'+(modeEdit?" Ubah angka lalu tekan Simpan Revisi; Batal membatalkan perubahan.":" Klik tombol <b>Revisi</b> untuk mengubah angka ini.")+'</p>';
+  return h;
+}
+function mulaiEditRing(kunci, idInput){
   state.ring.editKunci = kunci;
   renderRingkasan();
-  const inp = document.getElementById("fmJumlah");
+  const inp = document.getElementById(idInput||"fmJumlah");
   if(inp){ inp.focus(); inp.select(); }
 }
 function batalEditRing(){
@@ -824,26 +872,40 @@ function bukaOlshopRing(olshop){
   renderRingkasan();
 }
 let antreManual = Promise.resolve();
-async function simpanManualRing(isRevisi){
+async function simpanManualRing(field){
   const galat = document.getElementById("fmGalat"), sukses = document.getElementById("fmSukses");
   galat.textContent=""; sukses.textContent="";
-  const tanggal = document.getElementById("fmTanggal").value;
-  const jumlah = num(document.getElementById("fmJumlah").value);
-  const oleh = document.getElementById("fmOleh").value;
+  const idInput = field==="pending" ? "fmPending" : "fmJumlah";
+  const tanggal = document.getElementById("fmTanggal"+field).value;
+  const jumlah = num(document.getElementById(idInput).value);
+  const oleh = document.getElementById("fmOleh"+field).value;
   const olshop = state.ring.terbuka;
   if(!tanggal){ galat.textContent="Tanggal wajib diisi."; return; }
-  if(document.getElementById("fmJumlah").value==="" || jumlah<0){ galat.textContent="Jumlah paket masuk wajib diisi (angka ≥ 0)."; return; }
+  if(document.getElementById(idInput).value==="" || jumlah<0){ galat.textContent="Angka wajib diisi (≥ 0)."; return; }
   const R = state.ring;
-  const kunci = kunciManual(tanggal, olshop);
+  if(field==="pending" && (R.versiServer||1) < 2){
+    galat.textContent = "Pending Manual belum bisa disimpan: server PaketMasuk v2 belum terpasang. Paket Masuk Manual tetap bisa disimpan.";
+    return;
+  }
+  const kunci = kunciManual(tanggal, olshop)+"|"+field;
   if(R.menyimpanManual[kunci]) return;
-  const payload = { action:"simpanPaketMasuk", tanggal, olshop, jumlah, oleh, revisi: isRevisi?1:0 };
+  const payload = { action:"simpanPaketMasuk", tanggal, olshop, field, jumlah, oleh };
   const manualLama = R.manual.slice();
   const revisiLama = R.revisi.slice();
   const lama = manualUntuk(olshop, tanggal);
+  const nilaiLama = lama ? (field==="pending" ? lama.pending : lama.jumlah) : null;
   const waktuKini = new Date().toISOString();
-  R.manual = R.manual.filter(m=>kunciManual(m.tanggal,m.olshop)!==kunci);
-  R.manual.push({ tanggal, olshop, jumlah, diinputOleh: oleh, waktu: waktuKini });
-  if(isRevisi && lama) R.revisi = R.revisi.concat([{ tanggal, olshop, nilaiLama: num(lama.jumlah), nilaiBaru: jumlah, oleh, waktu: waktuKini }]);
+  const entriBaru = Object.assign({}, lama||{ tanggal, olshop, jumlah:null, diinputOleh:"", waktu:"", pending:null, pendingOleh:"", pendingWaktu:"" });
+  if(field==="pending"){ entriBaru.pending = jumlah; entriBaru.pendingOleh = oleh; entriBaru.pendingWaktu = waktuKini; }
+  else { entriBaru.jumlah = jumlah; entriBaru.diinputOleh = oleh; entriBaru.waktu = waktuKini; }
+  R.manual = R.manual.filter(m=>kunciManual(m.tanggal,m.olshop)!==kunciManual(tanggal,olshop));
+  R.manual.push(entriBaru);
+  R.optimisManual = R.optimisManual||{}; R.optimisManual[kunci] = entriBaru;
+  if(nilaiLama!=null && nilaiLama!==jumlah){
+    const entriRev = { tanggal, olshop, field, nilaiLama: num(nilaiLama), nilaiBaru: jumlah, oleh, waktu: waktuKini };
+    R.revisi = R.revisi.concat([entriRev]);
+    R.optimisRevisi = R.optimisRevisi||{}; R.optimisRevisi[kunci] = entriRev;
+  }
   delete R.gagalManual[kunci];
   R.menyimpanManual[kunci] = true;
   renderRingkasan();
@@ -855,14 +917,30 @@ async function simpanManualRing(isRevisi){
       const manualOptimis = R.manual.slice(), revisiOptimis = R.revisi.slice();
       await muatManualRing();
       if(R.simpanTerpasang===false){ R.manual = manualOptimis; R.revisi = revisiOptimis; }
+      else {
+        // Pertahankan nilai optimistis penyimpanan lain yang masih antre:
+        // readback simpan yang lebih lama tidak boleh menimpa nilai baru.
+        for(const k2 of Object.keys(R.optimisManual||{})){
+          if(k2===kunci) continue;
+          const e2 = R.optimisManual[k2];
+          R.manual = R.manual.filter(m=>kunciManual(m.tanggal,m.olshop)!==kunciManual(e2.tanggal,e2.olshop));
+          R.manual.push(e2);
+          const rv2 = (R.optimisRevisi||{})[k2];
+          if(rv2 && !R.revisi.some(x=>x.waktu===rv2.waktu && x.field===rv2.field)) R.revisi.push(rv2);
+        }
+      }
+      if(R.optimisManual) delete R.optimisManual[kunci];
+      if(R.optimisRevisi) delete R.optimisRevisi[kunci];
       delete R.menyimpanManual[kunci];
       R.editKunci = null;
       renderRingkasan();
       const s2 = document.getElementById("fmSukses");
-      if(s2) s2.textContent = "Tersimpan di server: "+jumlah+" paket "+olshop+" pada "+tglIndoRing(tanggal)+".";
+      if(s2) s2.textContent = "Tersimpan di server: "+(field==="pending"?"Pending Manual":"Paket Masuk Manual")+" "+jumlah+" untuk "+olshop+" pada "+tglIndoRing(tanggal)+".";
     }catch(e){
       R.manual = manualLama;
       R.revisi = revisiLama;
+      if(R.optimisManual) delete R.optimisManual[kunci];
+      if(R.optimisRevisi) delete R.optimisRevisi[kunci];
       delete R.menyimpanManual[kunci];
       R.gagalManual[kunci] = { pesan: e.message, jumlah };
       renderRingkasan();
@@ -877,10 +955,19 @@ async function muatManualRing(){
     const r = await fetch(SCRIPT_URL+"?action=getPaketMasuk&t="+Date.now());
     const j = await r.json();
     if(j.status!=="success") throw new Error(j.message||("status "+j.status));
-    R.manual = j.data||[]; R.revisi = j.revisi||[]; R.simpanTerpasang = true;
+    R.manual = j.data||[]; R.revisi = j.revisi||[]; R.simpanTerpasang = true; R.versiServer = j.versi||1;
   }catch(e){
     R.manual = []; R.revisi = []; R.simpanTerpasang = false;
   }
+}
+async function muatPertamaRing(pkgs){
+  const R = state.ring;
+  try{
+    const ids = (pkgs||[]).map(p=>String(p.packageId||p.idPaket||"")).filter(Boolean);
+    const r = await fetch(SCRIPT_URL, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({ action:"catatPertama", ids }) });
+    const j = await r.json();
+    if(j.status==="success") R.pertama = j.pertama||{};
+  }catch(e){ /* registri belum terpasang: rekonstruksi nama/dateString tetap berjalan */ }
 }
 function terapkanRentangRing(){
   state.ring.rentang = { awal: document.getElementById("tglAwalRing").value, akhir: document.getElementById("tglAkhirRing").value };
@@ -1037,7 +1124,7 @@ async function muat(){
     state.kurirMap = {};
     for(const k of (j.data.kurir||[])) state.kurirMap[String(k.id||"").toLowerCase()] = k.nama||k.id;
     const log = await muatLogServer(tgl, pkgs);
-    await muatManualRing();
+    await Promise.all([muatManualRing(), muatPertamaRing(pkgsAll)]);
     // Selesai server = log Drive (utama) + penanda [AUDIT-BENAR] lama bila ada.
     const serverSelesai = gabungSelesai(log.daftar, serverDone(pkgs));
     state = { tgl, pkgs, pkgsAll, kurirMap: state.kurirMap, flags: computeFlags(pkgs, masterOlshop), serverSelesai, saring: state.saring||"", terbukaTampil: [],
