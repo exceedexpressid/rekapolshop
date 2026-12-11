@@ -1079,7 +1079,7 @@ function DashboardApp() {
     className: "fas fa-clipboard-check text-base"
   })), React.createElement("span", {
     className: `text-[8px] text-center font-black uppercase ${activeTab === 'sop' ? 'text-white' : 'text-slate-300'}`
-  }, "Cek SOP"), React.createElement("a", {
+  }, "Cek SOP")), React.createElement("a", {
     href: "audit.html",
     className: "flex flex-col items-center justify-center p-3 rounded-xl border transition-all bg-app-card border-app-border hover:bg-app-border"
   }, React.createElement("div", {
@@ -1088,7 +1088,7 @@ function DashboardApp() {
     className: "fas fa-clipboard-list text-base"
   })), React.createElement("span", {
     className: "text-[8px] text-center font-black uppercase text-slate-300"
-  }, "Audit")))));
+  }, "Audit"))));
   const normalizePhone = phoneStr => {
     if (!phoneStr) return '';
     let result = String(phoneStr).trim();
